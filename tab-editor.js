@@ -42,23 +42,39 @@
     } catch (_) { return false; }
   }
   function setChord(state, chord) { ensureColumn(state).ac = String(chord || "").slice(0, 12); }
+  function setMode(state, mode) {
+    if (mode === "chord" || mode === "picking") ensureColumn(state).mode = mode;
+  }
   function move(state, delta) {
     if (delta > 0) {
-      if (state.current === state.columns.length - 1) state.columns.push({});
+      if (state.current === state.columns.length - 1) {
+        state.columns.push({ mode: ensureColumn(state).mode || "chord" });
+      }
       state.current = Math.min(state.columns.length - 1, state.current + 1);
     } else state.current = Math.max(0, state.current + delta);
   }
-  function clear(state) { state.columns[state.current] = {}; }
+  function clear(state) { state.columns[state.current] = ensureColumn(state).mode === "picking" ? { mode: "picking" } : {}; }
   function render(state) {
     const cols = state.columns.length ? state.columns : [{}];
-    return cols.map((col, index) => {
-      const width = Math.max(3, String(col.ac || "").length + 1,
-        ...STRINGS.map((_, i) => String(col[i] == null ? "" : col[i]).length + 1));
-      const chordLine = col.ac ? "   " + col.ac + "\n" : "";
-      const lines = STRINGS.map((name, stringIndex) => name + "|-" +
-        String(col[stringIndex] == null ? "" : col[stringIndex]).padEnd(width - 1, "-") + "|");
-      return `Momento ${index + 1}\n` + chordLine + lines.join("\n");
-    }).join("\n\n");
+    const blocks = [];
+    const widthOf = col => Math.max(3, String(col.ac || "").length + 1,
+      ...STRINGS.map((_, i) => String(col[i] == null ? "" : col[i]).length + 1));
+    for (let index = 0; index < cols.length;) {
+      const first = index;
+      const picking = cols[index].mode === "picking";
+      index++;
+      if (picking) while (index < cols.length && cols[index].mode === "picking") index++;
+      const group = cols.slice(first, index);
+      const widths = group.map(widthOf);
+      const chordLine = group.some(col => col.ac)
+        ? "   " + group.map((col, i) => String(col.ac || "").padEnd(widths[i])).join("").trimEnd() + "\n"
+        : "";
+      const lines = STRINGS.map((name, stringIndex) => name + "|" + group.map((col, i) => "-" +
+        String(col[stringIndex] == null ? "" : col[stringIndex]).padEnd(widths[i] - 1, "-")).join("") + "|");
+      const title = picking ? `Dedilhado — momentos ${first + 1} a ${index}` : `Momento ${first + 1}`;
+      blocks.push(title + "\n" + chordLine + lines.join("\n"));
+    }
+    return blocks.join("\n\n");
   }
-  return { STRINGS, createState, setNote, playNote, setChord, move, clear, render };
+  return { STRINGS, createState, setNote, playNote, setChord, setMode, move, clear, render };
 });
