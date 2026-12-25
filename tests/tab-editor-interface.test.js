@@ -7,7 +7,7 @@ const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 
 test('publishing modal contains every visual editor control wired by app.js', () => {
   for (const id of [
-    'tablature', 'chordName', 'editorMoment', 'editorStatus', 'fretboard',
+    'tablature', 'tabMode', 'chordName', 'editorMoment', 'editorStatus', 'fretboard',
     'tabPrev', 'tabNext', 'tabClear', 'tabRebuild', 'charCount'
   ]) {
     assert.match(html, new RegExp(`\\bid=["']${id}["']`), `missing #${id}`);
