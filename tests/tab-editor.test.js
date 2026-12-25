@@ -4,7 +4,7 @@ const editor = require('../tab-editor.js');
 
 test('starts with six-string ASCII tablature compatible with posts.tab', () => {
   const state = editor.createState();
-  assert.equal(editor.render(state), 'e|---|\nB|---|\nG|---|\nD|---|\nA|---|\nE|---|');
+  assert.equal(editor.render(state), 'Momento 1\ne|---|\nB|---|\nG|---|\nD|---|\nA|---|\nE|---|');
 });
 
 test('stores one fret per string in a moment and serializes notes', () => {
@@ -24,10 +24,10 @@ test('writes chord names over the matching moment and aligns columns', () => {
   editor.move(state, 1);
   editor.setChord(state, 'C/G');
   editor.setNote(state, 0, 3);
-  const lines = editor.render(state).split('\n');
-  assert.equal(lines[0], '   Am7 C/G');
-  assert.equal(lines[1], 'e|-----3--|');
-  assert.equal(lines[2], 'B|-1------|');
+  const moments = editor.render(state).split('\n\n');
+  assert.equal(moments.length, 2);
+  assert.equal(moments[0], 'Momento 1\n   Am7\ne|----|\nB|-1--|\nG|----|\nD|----|\nA|----|\nE|----|');
+  assert.equal(moments[1], 'Momento 2\n   C/G\ne|-3--|\nB|----|\nG|----|\nD|----|\nA|----|\nE|----|');
 });
 
 test('navigation does not go below the start and creates a new moment forward', () => {
