@@ -38,22 +38,31 @@ function startPage(storage, options = {}) {
   const fakeWindow = {
     TABULA_CONFIG: { SUPABASE_URL: 'https://example.invalid', SUPABASE_ANON_KEY: 'public-test-key' },
     supabase: { createClient(url, key, opts) { clientOptions = opts; return { auth, from: () => db }; } },
-    TabulaAuthUtils: authUtils, TabulaTabEditor: editor, TabulaProfile: profileApi,
+    fetch: options.nativeFetch || ((...args) => globalThis.fetch(...args)),
+    TabulaAuthUtils: authUtils, TabulaAuthFetch: options.omitAuthFetch ? undefined : require('../auth-fetch.js'), TabulaTabEditor: editor, TabulaProfile: profileApi,
     setTimeout(fn, delay) { if (!delay) queueMicrotask(fn); return 1; }, open() {}
   };
   const context = { window: fakeWindow, document: { getElementById: element, querySelectorAll: () => [] },
     setTimeout: fakeWindow.setTimeout, clearTimeout() {}, confirm: () => true, console, Date };
   vm.runInNewContext(script, context);
-  return { element, profileApi, initial: () => callback('INITIAL_SESSION', storage.session), get options() { return clientOptions; } };
+  return { element, profileApi, nativeFetch: fakeWindow.fetch, initial: () => callback('INITIAL_SESSION', storage.session), get options() { return clientOptions; } };
 }
 
 const tick = () => new Promise(resolve => setImmediate(resolve));
+
+test('app inicia com fetch nativo se o script de mitigação não carregou', async () => {
+  const sentinel = { nativeFetchWorked: true };
+  const page = startPage({ session: null }, { omitAuthFetch: true, nativeFetch: async () => sentinel });
+  assert.equal(typeof page.options.global.fetch, 'function');
+  assert.strictEqual(await page.options.global.fetch('https://example.invalid'), sentinel);
+});
 
 test('login simulado persiste numa nova página e sair limpa sessão', async () => {
   const storage = { session: null };
   const first = startPage(storage);
   assert.equal(first.options.auth.persistSession, true);
   assert.equal(first.options.auth.autoRefreshToken, true);
+  assert.equal(typeof first.options.global.fetch, 'function', 'the refresh-only fetch wrapper is injected');
   assert.equal(first.element('loginOpen').classList.contains('hidden'), true);
   assert.equal(first.element('authLoading').classList.contains('hidden'), false);
   first.initial();
