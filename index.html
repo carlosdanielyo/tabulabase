@@ -12,6 +12,8 @@
   <link rel="stylesheet" href="styles.css">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
+  <script src="auth-utils.js"></script>
+  <script defer src="tab-editor.js"></script>
   <script defer src="app.js"></script>
 </head>
 <body>
@@ -96,7 +98,24 @@
       <form id="postForm">
         <div class="form-two"><div><label for="songTitle">Nome da música *</label><input id="songTitle" maxlength="100" placeholder="Ex.: Nothing Else Matters" required></div><div><label for="artist">Artista *</label><input id="artist" maxlength="100" placeholder="Ex.: Metallica" required></div></div>
         <label for="description">Descrição</label><textarea id="description" maxlength="800" rows="3" placeholder="Dicas, afinação, nível de dificuldade..."></textarea>
-        <label for="tablature">Tablatura *</label><textarea id="tablature" class="tab-input" maxlength="20000" rows="10" placeholder="e|-------------------------&#10;B|-------------------------&#10;G|-------------------------&#10;D|-------------------------&#10;A|-------------------------&#10;E|-------------------------" required></textarea>
+        <label for="tablature">Tablatura *</label>
+        <section class="tab-editor" aria-label="Editor visual de tablatura">
+          <p class="editor-help">Escolha um acorde e marque as casas. Cada coluna representa um momento da música.</p>
+          <div class="tab-editor-toolbar">
+            <label class="chord-label" for="chordName">Acorde do momento</label>
+            <input id="chordName" class="chord-name" type="text" maxlength="12" autocomplete="off" placeholder="Ex.: Am7" aria-describedby="editorStatus">
+            <span id="editorMoment" class="editor-moment" aria-live="polite">Momento 1 de 1</span>
+          </div>
+          <div class="fretboard-wrap"><div id="fretboard" class="fretboard" role="group" aria-label="Casas das seis cordas"></div></div>
+          <div class="tab-editor-actions">
+            <button class="button button-ghost editor-action" id="tabPrev" type="button" disabled>← Anterior</button>
+            <button class="button button-ghost editor-action" id="tabNext" type="button">Próximo →</button>
+            <button class="button button-ghost editor-action" id="tabClear" type="button">Limpar momento</button>
+            <button class="button button-ghost editor-action" id="tabRebuild" type="button">Voltar ao editor visual</button>
+          </div>
+          <p id="editorStatus" class="editor-help editor-status" aria-live="polite">Clique nas casas para adicionar notas à tablatura.</p>
+        </section>
+        <textarea id="tablature" class="tab-input" maxlength="20000" rows="10" placeholder="e|-------------------------&#10;B|-------------------------&#10;G|-------------------------&#10;D|-------------------------&#10;A|-------------------------&#10;E|-------------------------" required aria-label="Tablatura em texto editável"></textarea>
         <div class="editor-footer"><span>Preservamos os espaços e alinhamentos.</span><span id="charCount">0 / 20.000</span></div>
         <button class="button button-primary full-button" id="postSubmit" type="submit">Publicar tablatura <span>↗</span></button>
       </form>
