@@ -13,8 +13,8 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
   <script src="auth-utils.js"></script>
-  <script defer src="tab-editor.js?v=momentos-separados"></script>
-  <script defer src="app.js"></script>
+  <script defer src="tab-editor.js?v=acordes-dedilhados"></script>
+  <script defer src="app.js?v=acordes-dedilhados"></script>
 </head>
 <body>
   <div class="ambient ambient-one"></div><div class="ambient ambient-two"></div>
@@ -100,7 +100,11 @@
         <label for="description">Descrição</label><textarea id="description" maxlength="800" rows="3" placeholder="Dicas, afinação, nível de dificuldade..."></textarea>
         <label for="tablature">Tablatura *</label>
         <section class="tab-editor" aria-label="Editor visual de tablatura">
-          <p class="editor-help">Toque nas casas das cordas para inserir e ouvir as notas. Cada coluna representa um momento da música.</p>
+          <p class="editor-help">Toque nas casas para inserir e ouvir as notas. Escolha o tipo de cada momento: acordes ficam separados; dedilhados consecutivos ficam juntos.</p>
+          <div class="tab-editor-toolbar">
+            <label class="chord-label" for="tabMode">Tipo deste momento</label>
+            <select id="tabMode" class="chord-name" aria-describedby="editorStatus"><option value="chord">Acorde</option><option value="picking">Dedilhado</option></select>
+          </div>
           <div class="tab-editor-toolbar">
             <label class="chord-label" for="chordName">Acorde do momento</label>
             <input id="chordName" class="chord-name" type="text" maxlength="12" autocomplete="off" placeholder="Ex.: Am7" aria-describedby="editorStatus">
