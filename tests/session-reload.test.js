@@ -5,6 +5,8 @@ const vm = require('node:vm');
 const path = require('node:path');
 const authUtils = require('../auth-utils.js');
 const editor = require('../tab-editor.js');
+const tabPost = require('../tab-post.js');
+const likes = require('../likes.js');
 const script = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
 
 function startPage(storage, options = {}) {
@@ -39,7 +41,7 @@ function startPage(storage, options = {}) {
     TABULA_CONFIG: { SUPABASE_URL: 'https://example.invalid', SUPABASE_ANON_KEY: 'public-test-key' },
     supabase: { createClient(url, key, opts) { clientOptions = opts; return { auth, from: () => db }; } },
     fetch: options.nativeFetch || ((...args) => globalThis.fetch(...args)),
-    TabulaAuthUtils: authUtils, TabulaAuthFetch: options.omitAuthFetch ? undefined : require('../auth-fetch.js'), TabulaTabEditor: editor, TabulaProfile: profileApi,
+    TabulaAuthUtils: authUtils, TabulaAuthFetch: options.omitAuthFetch ? undefined : require('../auth-fetch.js'), TabulaTabEditor: editor, TabulaTabPost: tabPost, TabulaLikes: likes, TabulaProfile: profileApi,
     setTimeout(fn, delay) { if (!delay) queueMicrotask(fn); return 1; }, open() {}
   };
   const context = { window: fakeWindow, document: { getElementById: element, querySelectorAll: () => [] },
