@@ -95,3 +95,42 @@ test('note sound matches Easy Tabs frequencies and envelope', () => {
   assert.equal(osc.frequency.value, 659.2);
   assert.deepEqual(calls, [['gain', 0.3, 4], ['ramp', 0.001, 5], 'start', ['stop', 5]]);
 });
+
+
+test('dedilhados consecutivos compartilham seis linhas e preservam a ordem', () => {
+  const state = editor.createState();
+  editor.setMode(state, 'picking');
+  editor.setNote(state, 0, 3);
+  editor.move(state, 1);
+  assert.equal(state.columns[1].mode, 'picking');
+  editor.setNote(state, 5, 12);
+  const text = editor.render(state);
+  assert.equal(text, 'Dedilhado — momentos 1 a 2\ne|-3----|\nB|------|\nG|------|\nD|------|\nA|------|\nE|----12|');
+});
+
+test('mistura acordes e grupos de dedilhados sem mudar a ordem', () => {
+  const state = editor.createState();
+  editor.setChord(state, 'Am'); editor.setNote(state, 1, 1);
+  editor.move(state, 1); editor.setMode(state, 'picking'); editor.setNote(state, 0, 3);
+  editor.move(state, 1); editor.setNote(state, 1, 5);
+  editor.move(state, 1); editor.setMode(state, 'chord'); editor.setChord(state, 'G');
+  const blocks = editor.render(state).split('\n\n');
+  assert.equal(blocks.length, 3);
+  assert.match(blocks[0], /^Momento 1\n   Am\n/);
+  assert.match(blocks[1], /^Dedilhado — momentos 2 a 3\n/);
+  assert.match(blocks[1], /e\|-3----\|/);
+  assert.match(blocks[1], /B\|----5-\|/);
+  assert.match(blocks[2], /^Momento 4\n   G\n/);
+});
+
+test('trocar tipo preserva notas e acorde; limpar mantém tipo de dedilhado', () => {
+  const state = editor.createState();
+  editor.setNote(state, 2, 7); editor.setChord(state, 'D');
+  editor.setMode(state, 'picking');
+  assert.equal(state.columns[0][2], 7);
+  assert.equal(state.columns[0].ac, 'D');
+  editor.setMode(state, 'chord');
+  assert.match(editor.render(state), /G\|-7-\|/);
+  editor.setMode(state, 'picking'); editor.clear(state);
+  assert.deepEqual(state.columns[0], {mode: 'picking'});
+});
