@@ -83,7 +83,9 @@ function createPage({ refreshFailure = null } = {}) {
   const fakeWindow = {
     TABULA_CONFIG: { SUPABASE_URL: 'https://example.invalid', SUPABASE_ANON_KEY: 'public-test-key' },
     supabase: { createClient: () => ({ auth, from: table => db.from(table) }) },
+    fetch: (...args) => globalThis.fetch(...args),
     TabulaAuthUtils: authUtils,
+    TabulaAuthFetch: require('../auth-fetch.js'),
     TabulaTabEditor: editor,
     TabulaProfile: profileApi,
     setTimeout(callback, delay) {
