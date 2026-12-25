@@ -51,16 +51,14 @@
   function clear(state) { state.columns[state.current] = {}; }
   function render(state) {
     const cols = state.columns.length ? state.columns : [{}];
-    const widths = cols.map(col => Math.max(3, String(col.ac || "").length + 1,
-      ...STRINGS.map((_, i) => String(col[i] == null ? "" : col[i]).length + 1)));
-    const hasChords = cols.some(col => col.ac);
-    const chordLine = hasChords
-      ? "   " + cols.map((col, i) => String(col.ac || "").padEnd(widths[i])).join("").trimEnd() + "\n"
-      : "";
-    const lines = STRINGS.map((name, stringIndex) => name + "|" + cols.map((col, i) =>
-      "-" + String(col[stringIndex] == null ? "" : col[stringIndex]).padEnd(widths[i] - 1, "-")
-    ).join("") + "|");
-    return chordLine + lines.join("\n");
+    return cols.map((col, index) => {
+      const width = Math.max(3, String(col.ac || "").length + 1,
+        ...STRINGS.map((_, i) => String(col[i] == null ? "" : col[i]).length + 1));
+      const chordLine = col.ac ? "   " + col.ac + "\n" : "";
+      const lines = STRINGS.map((name, stringIndex) => name + "|-" +
+        String(col[stringIndex] == null ? "" : col[stringIndex]).padEnd(width - 1, "-") + "|");
+      return `Momento ${index + 1}\n` + chordLine + lines.join("\n");
+    }).join("\n\n");
   }
   return { STRINGS, createState, setNote, playNote, setChord, move, clear, render };
 });
