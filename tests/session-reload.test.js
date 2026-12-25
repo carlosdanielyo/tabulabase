@@ -34,16 +34,17 @@ function startPage(storage, options = {}) {
     async getSession() { return { data: { session: storage.session }, error: null }; },
     async signOut() { if (options.failSignout) return { error: new Error('offline') }; storage.session = null; callback('SIGNED_OUT', null); return { error: null }; }
   };
+  const profileApi = { opened: null, init() {}, open(id) { this.opened = id; }, avatarUrl() { return ''; } };
   const fakeWindow = {
     TABULA_CONFIG: { SUPABASE_URL: 'https://example.invalid', SUPABASE_ANON_KEY: 'public-test-key' },
     supabase: { createClient(url, key, opts) { clientOptions = opts; return { auth, from: () => db }; } },
-    TabulaAuthUtils: authUtils, TabulaTabEditor: editor,
+    TabulaAuthUtils: authUtils, TabulaTabEditor: editor, TabulaProfile: profileApi,
     setTimeout(fn, delay) { if (!delay) queueMicrotask(fn); return 1; }, open() {}
   };
   const context = { window: fakeWindow, document: { getElementById: element, querySelectorAll: () => [] },
     setTimeout: fakeWindow.setTimeout, clearTimeout() {}, confirm: () => true, console, Date };
   vm.runInNewContext(script, context);
-  return { element, initial: () => callback('INITIAL_SESSION', storage.session), get options() { return clientOptions; } };
+  return { element, profileApi, initial: () => callback('INITIAL_SESSION', storage.session), get options() { return clientOptions; } };
 }
 
 const tick = () => new Promise(resolve => setImmediate(resolve));
@@ -67,6 +68,9 @@ test('login simulado persiste numa nova página e sair limpa sessão', async () 
   assert.equal(reloaded.element('userMenu').classList.contains('hidden'), false);
   assert.equal(reloaded.element('loginOpen').classList.contains('hidden'), true);
   await reloaded.element('userMenu').click(); await tick();
+  assert.equal(storage.session.user.id, 'test-user', 'abrir conta não deve desconectar');
+  assert.equal(reloaded.profileApi.opened, 'test-user');
+  await reloaded.element('profileSignOut').click(); await tick();
   assert.equal(storage.session, null);
   const afterLogout = startPage(storage); afterLogout.initial(); await tick();
   assert.equal(afterLogout.element('loginOpen').classList.contains('hidden'), false);
@@ -77,7 +81,7 @@ test('falha ao sair não simula logout', async () => {
   const storage = { session: { user: { id: 'test-user', email: 'test@example.invalid' } } };
   const page = startPage(storage, { failSignout: true });
   page.initial(); await tick();
-  await page.element('userMenu').click(); await tick();
+  await page.element('profileSignOut').click(); await tick();
   assert.ok(storage.session);
   assert.equal(page.element('userMenu').classList.contains('hidden'), false);
   assert.match(page.element('toast').textContent, /Não foi possível sair/);
