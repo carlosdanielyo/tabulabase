@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=likes-1">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0"></script>
   <script src="config.js"></script>
   <script src="auth-utils.js"></script>
@@ -17,7 +17,8 @@
   <script src="profile-utils.js?v=perfil-1"></script>
   <script defer src="tab-editor.js?v=acordes-dedilhados"></script>
   <script defer src="profile.js?v=perfil-1"></script>
-  <script defer src="app.js?v=perfil-1"></script>
+  <script defer src="likes.js?v=likes-1"></script>
+  <script defer src="app.js?v=likes-1"></script>
 </head>
 <body>
   <div class="ambient ambient-one"></div><div class="ambient ambient-two"></div>
@@ -136,8 +137,12 @@
     <section class="modal profile-modal" role="dialog" aria-modal="true" aria-labelledby="profileName">
       <button class="modal-close" id="profileClose" type="button" aria-label="Fechar perfil">×</button>
       <div class="profile-heading">
-        <div class="profile-avatar-wrap"><img id="profileAvatar" class="hidden" alt="Foto do perfil"><span id="profileAvatarFallback" class="profile-avatar-fallback">M</span></div>
+        <div class="profile-avatar-wrap"><img id="profileAvatar" class="hidden" alt="Foto do perfil"><span id="profileAvatarFallback" class="profile-avatar-fallback" aria-hidden="true">M</span></div>
         <div class="profile-identity"><h2 id="profileName">Perfil</h2><p id="profileUsername"></p></div>
+      </div>
+      <div id="profileOwnerActions" class="profile-owner-actions hidden">
+        <button class="button button-ghost profile-edit-toggle" id="profileEditToggle" type="button" aria-label="Editar biografia e foto do perfil" aria-controls="profileEdit" aria-expanded="false"><span aria-hidden="true">✎</span> Editar perfil</button>
+        <button class="button button-danger profile-signout" id="profileSignOut" type="button">Sair da conta</button>
       </div>
       <p id="profileBio" class="profile-bio"></p>
       <section id="profileEdit" class="profile-edit hidden" aria-label="Editar seu perfil">
@@ -149,7 +154,7 @@
         <p class="form-hint">JPEG, PNG ou WebP; até 2 MB. A imagem é redimensionada e salva em WebP.</p>
         <div id="profileProgressWrap" class="profile-progress hidden"><progress id="profileProgressBar" max="100" aria-label="Progresso do salvamento"></progress><span id="profileProgressText" role="status"></span></div>
         <p id="profileError" class="auth-error" role="alert"></p>
-        <div class="profile-actions"><button class="button button-primary" id="profileSave" type="button">Salvar perfil</button><button class="button button-danger" id="profileSignOut" type="button">Sair da conta</button></div>
+        <div class="profile-actions"><button class="button button-primary" id="profileSave" type="button">Salvar perfil</button><button class="button button-ghost" id="profileEditCancel" type="button">Cancelar</button></div>
       </section>
       <section class="profile-publications" aria-labelledby="profilePostsTitle">
         <h3 id="profilePostsTitle">Publicações</h3>
