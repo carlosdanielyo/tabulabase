@@ -13,8 +13,10 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
   <script src="auth-utils.js"></script>
+  <script src="profile-utils.js?v=perfil-1"></script>
   <script defer src="tab-editor.js?v=acordes-dedilhados"></script>
-  <script defer src="app.js?v=sessao-persistente"></script>
+  <script defer src="profile.js?v=perfil-1"></script>
+  <script defer src="app.js?v=perfil-1"></script>
 </head>
 <body>
   <div class="ambient ambient-one"></div><div class="ambient ambient-two"></div>
@@ -128,6 +130,34 @@
     </section>
   </div>
 
+  <!-- Perfil público e ferramentas do proprietário -->
+  <div class="modal-backdrop hidden" id="profileModal">
+    <section class="modal profile-modal" role="dialog" aria-modal="true" aria-labelledby="profileName">
+      <button class="modal-close" id="profileClose" type="button" aria-label="Fechar perfil">×</button>
+      <div class="profile-heading">
+        <div class="profile-avatar-wrap"><img id="profileAvatar" class="hidden" alt="Foto do perfil"><span id="profileAvatarFallback" class="profile-avatar-fallback">M</span></div>
+        <div class="profile-identity"><h2 id="profileName">Perfil</h2><p id="profileUsername"></p></div>
+      </div>
+      <p id="profileBio" class="profile-bio"></p>
+      <section id="profileEdit" class="profile-edit hidden" aria-label="Editar seu perfil">
+        <label for="profileBioInput">Biografia</label>
+        <textarea id="profileBioInput" maxlength="500" rows="4" placeholder="Conte um pouco sobre você e sua música..."></textarea>
+        <div class="profile-edit-meta"><span>Até 500 caracteres</span><span id="profileBioCount">0 / 500</span></div>
+        <label for="profileAvatarFile">Foto de perfil</label>
+        <input id="profileAvatarFile" type="file" accept="image/jpeg,image/png,image/webp">
+        <p class="form-hint">JPEG, PNG ou WebP; até 2 MB. A imagem é redimensionada e salva em WebP.</p>
+        <div id="profileProgressWrap" class="profile-progress hidden"><progress id="profileProgressBar" max="100" aria-label="Progresso do salvamento"></progress><span id="profileProgressText" role="status"></span></div>
+        <p id="profileError" class="auth-error" role="alert"></p>
+        <div class="profile-actions"><button class="button button-primary" id="profileSave" type="button">Salvar perfil</button><button class="button button-danger" id="profileSignOut" type="button">Sair da conta</button></div>
+      </section>
+      <section class="profile-publications" aria-labelledby="profilePostsTitle">
+        <h3 id="profilePostsTitle">Publicações</h3>
+        <div id="profilePosts" class="profile-posts"></div>
+        <p id="profilePostsStatus" class="profile-posts-status" role="status">Carregando publicações…</p>
+        <button id="profileLoadMore" class="button button-ghost profile-more hidden" type="button">Carregar mais</button>
+      </section>
+    </section>
+  </div>
   <div class="toast hidden" id="toast"></div>
 </body>
 </html>
