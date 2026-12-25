@@ -10,7 +10,36 @@
   function setNote(state, stringIndex, fret) {
     if (!Number.isInteger(stringIndex) || stringIndex < 0 || stringIndex >= STRINGS.length) return;
     if (!Number.isInteger(fret) || fret < 0 || fret > 12) return;
-    ensureColumn(state)[stringIndex] = fret;
+    const col = ensureColumn(state);
+    if (col[stringIndex] === fret) { delete col[stringIndex]; return false; }
+    col[stringIndex] = fret;
+    return true;
+  }
+  // O mesmo timbre e afinação do Easy Tabs. O contexto nasce no próprio toque.
+  const OPEN_FREQUENCIES = [329.6, 246.9, 196, 146.8, 110, 82.4];
+  let audioContext;
+  function playNote(stringIndex, fret, host = globalThis) {
+    if (!Number.isInteger(stringIndex) || stringIndex < 0 || stringIndex >= OPEN_FREQUENCIES.length || !Number.isInteger(fret) || fret < 0 || fret > 12) return false;
+    try {
+      const Audio = host.AudioContext || host.webkitAudioContext;
+      if (!Audio) return false;
+      audioContext = audioContext || new Audio();
+      if (audioContext.state === "suspended") {
+        const resumed = audioContext.resume();
+        if (resumed && typeof resumed.catch === "function") resumed.catch(() => {});
+      }
+      const oscillator = audioContext.createOscillator();
+      const gain = audioContext.createGain();
+      oscillator.type = "triangle";
+      oscillator.frequency.value = OPEN_FREQUENCIES[stringIndex] * Math.pow(2, fret / 12);
+      gain.gain.setValueAtTime(0.3, audioContext.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + 1);
+      oscillator.connect(gain);
+      gain.connect(audioContext.destination);
+      oscillator.start();
+      oscillator.stop(audioContext.currentTime + 1);
+      return true;
+    } catch (_) { return false; }
   }
   function setChord(state, chord) { ensureColumn(state).ac = String(chord || "").slice(0, 12); }
   function move(state, delta) {
@@ -33,5 +62,5 @@
     ).join("") + "|");
     return chordLine + lines.join("\n");
   }
-  return { STRINGS, createState, setNote, setChord, move, clear, render };
+  return { STRINGS, createState, setNote, playNote, setChord, move, clear, render };
 });

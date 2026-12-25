@@ -73,3 +73,25 @@ test('keeps each chord and fret when moving backward and forward', () => {
   assert.equal(state.columns[state.current][0], 2);
   assert.equal(editor.render(state), serialized);
 });
+
+
+test('selecting a note again removes it like Easy Tabs', () => {
+  const state = editor.createState();
+  assert.equal(editor.setNote(state, 0, 3), true);
+  assert.equal(editor.setNote(state, 0, 3), false);
+  assert.equal(state.columns[0][0], undefined);
+  assert.equal(editor.setNote(state, 0, 5), true);
+  assert.equal(editor.setNote(state, 0, 6), true);
+  assert.equal(state.columns[0][0], 6);
+});
+
+test('note sound matches Easy Tabs frequencies and envelope', () => {
+  const calls = [];
+  const osc = { frequency: {}, connect: () => {}, start: () => calls.push('start'), stop: t => calls.push(['stop', t]) };
+  const gain = { gain: { setValueAtTime: (...x) => calls.push(['gain', ...x]), exponentialRampToValueAtTime: (...x) => calls.push(['ramp', ...x]) }, connect: () => {} };
+  class FakeAudio { constructor() { this.currentTime = 4; this.destination = {}; this.state = 'running'; } createOscillator() { return osc; } createGain() { return gain; } }
+  assert.equal(editor.playNote(0, 12, { AudioContext: FakeAudio }), true);
+  assert.equal(osc.type, 'triangle');
+  assert.equal(osc.frequency.value, 659.2);
+  assert.deepEqual(calls, [['gain', 0.3, 4], ['ramp', 0.001, 5], 'start', ['stop', 5]]);
+});
