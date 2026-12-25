@@ -2,10 +2,11 @@
 (() => {
   'use strict';
   const U = window.TabulaProfileUtils;
+  const TabPost = window.TabulaTabPost;
   const PAGE_SIZE = 20;
   const MAX_BIO = 500;
   let client = null, getUser = () => null, toast = () => {}, likes = null, initialized = false;
-  let targetId = null, profile = null, page = 0, hasMore = false, busy = false, editing = false, requestId = 0, previewUrl = null, returnFocus = null;
+  let targetId = null, profile = null, page = 0, hasMore = false, busy = false, editing = false, requestId = 0, previewUrl = null, returnFocus = null, profileRenderBudget = null, profileHtmlBudget = null;
   const likeButtons = new Map();
   const $ = id => document.getElementById(id);
   const modal = () => $('profileModal');
@@ -49,12 +50,19 @@
     setText('profileBioCount', `${(profile.bio || '').length} / ${MAX_BIO}`);
     renderAvatar(profile.avatar_path, targetId);
   }
-  function makePostCard(post) {
+  function makePostCard(post, renderBudget) {
     const article = document.createElement('article'); article.className = 'profile-post';
     const heading = document.createElement('h4'); heading.textContent = post.title || 'Sem título'; article.append(heading);
     const artist = document.createElement('p'); artist.className = 'profile-post-artist'; artist.textContent = post.artist || ''; article.append(artist);
     if (post.description) { const desc = document.createElement('p'); desc.className = 'profile-post-description'; desc.textContent = post.description; article.append(desc); }
-    const tab = document.createElement('pre'); tab.className = 'profile-post-tab'; tab.textContent = String(post.tab || '').slice(0, 850); article.append(tab);
+    const tabMarkup = TabPost?.render?.(post.tab, { budget: renderBudget, htmlBudget: profileHtmlBudget });
+    if (tabMarkup) {
+      const tab = document.createElement('div'); tab.className = 'profile-post-tab'; tab.innerHTML = tabMarkup; article.append(tab);
+    } else {
+      const tab = document.createElement('pre'); tab.className = 'profile-post-tab';
+      tab.textContent = TabPost?.fallbackText ? TabPost.fallbackText(String(post.tab || ''), 850) : String(post.tab || '').slice(0, 850);
+      article.append(tab);
+    }
     const date = new Date(post.created_at);
     if (!Number.isNaN(date.getTime())) { const stamp = document.createElement('small'); stamp.textContent = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' }).format(date); article.append(stamp); }
     const actions = document.createElement('div'); actions.className = 'profile-post-actions';
@@ -72,7 +80,8 @@
     if (sequence !== requestId) return;
     if (error) { setText('profilePostsStatus', 'Não foi possível carregar as publicações. Tente novamente.'); return; }
     const posts = data || [];
-    posts.forEach(post => $('profilePosts').append(makePostCard(post)));
+    if (!profileRenderBudget) profileRenderBudget = { remaining: TabPost?.MAX_PROFILE_CELLS || 6000 };
+    posts.forEach(post => $('profilePosts').append(makePostCard(post, profileRenderBudget)));
     if (likes) await likes.load(posts.map(post => post.id));
     hasMore = posts.length === PAGE_SIZE;
     if (posts.length) setText('profilePostsStatus', '');
@@ -96,7 +105,7 @@
   async function open(id) {
     if (busy || !id || !client) return;
     if (modal().classList.contains('hidden')) returnFocus = document.activeElement || null;
-    clearPreview(); editing = false; targetId = id; profile = null; likeButtons.clear(); const sequence = ++requestId;
+    clearPreview(); editing = false; targetId = id; profile = null; profileRenderBudget = { remaining: TabPost?.MAX_PROFILE_CELLS || 6000 }; profileHtmlBudget = { remaining: TabPost?.MAX_PROFILE_HTML_CHARS || 600000 }; likeButtons.clear(); const sequence = ++requestId;
     $('profileName').textContent = 'Carregando perfil…'; $('profileUsername').textContent = ''; $('profileBio').textContent = '';
     $('profileAvatar').removeAttribute('src'); $('profileAvatar').classList.add('hidden'); $('profileAvatarFallback').classList.remove('hidden'); $('profileAvatarFallback').textContent = 'M';
     $('profilePosts').replaceChildren(); setText('profilePostsStatus', 'Carregando publicações…');
