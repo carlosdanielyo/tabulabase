@@ -14,7 +14,7 @@
   <script src="config.js"></script>
   <script src="auth-utils.js"></script>
   <script defer src="tab-editor.js?v=acordes-dedilhados"></script>
-  <script defer src="app.js?v=acordes-dedilhados"></script>
+  <script defer src="app.js?v=sessao-persistente"></script>
 </head>
 <body>
   <div class="ambient ambient-one"></div><div class="ambient ambient-two"></div>
@@ -22,8 +22,9 @@
     <a class="brand" href="#" aria-label="Tabula início"><span class="brand-mark">t</span><span>tabula<span class="brand-dot">.</span></span></a>
     <div class="header-search"><span class="search-icon">⌕</span><input id="searchInput" type="search" placeholder="Buscar música, artista ou autor..." aria-label="Buscar"></div>
     <div class="header-actions">
-      <button class="button button-ghost" id="loginOpen">Entrar</button>
-      <button class="button button-primary" id="signupOpen">Criar conta <span>↗</span></button>
+      <span id="authLoading" aria-live="polite">Restaurando sessão...</span>
+      <button class="button button-ghost hidden" id="loginOpen">Entrar</button>
+      <button class="button button-primary hidden" id="signupOpen">Criar conta <span>↗</span></button>
       <button class="avatar-button hidden" id="userMenu" aria-label="Abrir perfil"></button>
     </div>
   </header>
