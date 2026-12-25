@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#101014">
+  <meta name="description" content="Compartilhe, descubra e aprenda músicas com tablaturas feitas pela comunidade.">
+  <title>Tabula — Música se compartilha</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <div class="ambient ambient-one"></div><div class="ambient ambient-two"></div>
+  <header class="topbar">
+    <a class="brand" href="#" aria-label="Tabula início"><span class="brand-mark">t</span><span>tabula<span class="brand-dot">.</span></span></a>
+    <div class="header-search"><span class="search-icon">⌕</span><input id="searchInput" type="search" placeholder="Buscar música, artista ou autor..." aria-label="Buscar"></div>
+    <div class="header-actions">
+      <button class="button button-ghost" id="loginOpen">Entrar</button>
+      <button class="button button-primary" id="signupOpen">Criar conta <span>↗</span></button>
+      <button class="avatar-button hidden" id="userMenu" aria-label="Abrir perfil"></button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <aside class="sidebar">
+      <div class="side-label">MENU</div>
+      <button class="nav-item active" data-view="feed"><span class="nav-icon">⌂</span> Explorar</button>
+      <button class="nav-item" data-view="mine"><span class="nav-icon">▤</span> Minhas tablaturas</button>
+      <div class="side-divider"></div>
+      <div class="side-label">SOBRE A COMUNIDADE</div>
+      <div class="side-note"><span class="note-icon">♫</span><p>Um espaço para músicos compartilharem o que sabem e aprenderem juntos.</p></div>
+      <div class="sidebar-bottom"><span class="status-dot"></span> Comunidade aberta a todos</div>
+    </aside>
+
+    <section class="content">
+      <section class="hero">
+        <div class="hero-copy">
+          <div class="eyebrow"><span class="eyebrow-line"></span> COMUNIDADE DE MÚSICOS</div>
+          <h1>Toque. Compartilhe.<br><span>Descubra.</span></h1>
+          <p>Encontre sua próxima música favorita ou compartilhe aquela tablatura que você aprendeu.</p>
+          <button class="button button-primary hero-button" id="publishHero">＋ Publicar tablatura</button>
+        </div>
+        <div class="hero-art" aria-hidden="true">
+          <div class="art-ring ring-one"></div><div class="art-ring ring-two"></div>
+          <div class="music-note note-a">♪</div><div class="music-note note-b">♫</div>
+          <div class="art-card"><span class="art-card-kicker">TOQUE JUNTO</span><div class="mini-tabs"><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="art-card-footer"><span>e|—0—2—3—</span><b>♪</b></div></div>
+        </div>
+      </section>
+
+      <div class="section-heading">
+        <div><div class="eyebrow"><span class="eyebrow-line"></span> A COMUNIDADE</div><h2 id="feedTitle">Explore tablaturas</h2></div>
+        <div class="feed-controls"><span id="postCount" class="post-count">Carregando...</span><button class="sort-button" id="sortButton">Mais recentes⌄</button></div>
+      </div>
+
+      <div id="feed" class="feed-grid">
+        <div class="loading-state"><span class="loader"></span><p>Preparando o palco...</p></div>
+      </div>
+      <div id="emptyState" class="empty-state hidden"><div class="empty-symbol">♫</div><h3>Nenhuma tablatura por aqui ainda</h3><p>Que tal ser a primeira pessoa a compartilhar uma música?</p><button class="button button-primary" id="emptyPublish">Publicar primeira tablatura</button></div>
+      <div id="notice" class="notice hidden" role="status"></div>
+    </section>
+  </main>
+
+  <footer class="footer"><span>tabula<span class="brand-dot">.</span></span><span>Feito para quem ama música.</span><span>© <span id="year"></span> Tabula</span></footer>
+
+  <!-- Modal de autenticação -->
+  <div class="modal-backdrop hidden" id="authModal">
+    <section class="modal auth-modal" role="dialog" aria-modal="true" aria-labelledby="authTitle">
+      <button class="modal-close" data-close="authModal" aria-label="Fechar">×</button>
+      <div class="modal-brand"><span class="brand-mark">t</span></div>
+      <div class="eyebrow centered"><span class="eyebrow-line"></span> BEM-VINDO À TABULA <span class="eyebrow-line"></span></div>
+      <h2 id="authTitle">Entre no ritmo.</h2><p class="modal-subtitle" id="authSubtitle">Acesse sua conta para compartilhar tablaturas.</p>
+      <div class="auth-tabs"><button class="auth-tab active" data-auth-tab="login">Entrar</button><button class="auth-tab" data-auth-tab="signup">Criar conta</button></div>
+      <form id="authForm">
+        <label for="authUsername">Nome de usuário</label><input id="authUsername" autocomplete="username" minlength="3" maxlength="24" placeholder="ex.: danielguitar" required>
+        <div id="displayNameWrap" class="hidden"><label for="displayName">Como podemos te chamar?</label><input id="displayName" maxlength="40" placeholder="Seu nome ou apelido"></div>
+        <label for="authPassword">Senha</label><input id="authPassword" type="password" autocomplete="current-password" minlength="8" placeholder="Mínimo de 8 caracteres" required>
+        <p class="form-hint">Use letras, números e _ no nome de usuário.</p>
+        <button class="button button-primary full-button" id="authSubmit" type="submit">Entrar na conta <span>↗</span></button>
+      </form>
+      <p class="auth-error" id="authError"></p>
+      <p class="auth-legal">Ao continuar, você concorda em manter a comunidade respeitosa.</p>
+    </section>
+  </div>
+
+  <!-- Modal de publicação -->
+  <div class="modal-backdrop hidden" id="postModal">
+    <section class="modal post-modal" role="dialog" aria-modal="true" aria-labelledby="postModalTitle">
+      <button class="modal-close" data-close="postModal" aria-label="Fechar">×</button>
+      <div class="eyebrow"><span class="eyebrow-line"></span> COMPARTILHE SEU SOM</div>
+      <h2 id="postModalTitle">Nova tablatura</h2><p class="modal-subtitle">Organize os detalhes e deixe a música falar.</p>
+      <form id="postForm">
+        <div class="form-two"><div><label for="songTitle">Nome da música *</label><input id="songTitle" maxlength="100" placeholder="Ex.: Nothing Else Matters" required></div><div><label for="artist">Artista *</label><input id="artist" maxlength="100" placeholder="Ex.: Metallica" required></div></div>
+        <label for="description">Descrição</label><textarea id="description" maxlength="800" rows="3" placeholder="Dicas, afinação, nível de dificuldade..."></textarea>
+        <label for="tablature">Tablatura *</label><textarea id="tablature" class="tab-input" maxlength="20000" rows="10" placeholder="e|-------------------------&#10;B|-------------------------&#10;G|-------------------------&#10;D|-------------------------&#10;A|-------------------------&#10;E|-------------------------" required></textarea>
+        <div class="editor-footer"><span>Preservamos os espaços e alinhamentos.</span><span id="charCount">0 / 20.000</span></div>
+        <button class="button button-primary full-button" id="postSubmit" type="submit">Publicar tablatura <span>↗</span></button>
+      </form>
+      <p class="auth-error" id="postError"></p>
+    </section>
+  </div>
+
+  <div class="toast hidden" id="toast"></div>
+</body>
+</html>
