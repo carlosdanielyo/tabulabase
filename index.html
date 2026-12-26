@@ -10,14 +10,14 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=post-avatar-fit-1&comments=2">
+  <link rel="stylesheet" href="styles.css?v=post-avatar-fit-1&comments=2&moment-delete=1">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0"></script>
   <script src="config.js"></script>
   <script src="auth-utils.js?v=auth-state-2"></script>
   <script src="auth-fetch.js?v=refresh-429-mitigation"></script>
   <script src="profile-utils.js?v=profile-links-1"></script>
-  <script defer src="tab-editor.js?v=acordes-dedilhados"></script>
-  <script defer src="tab-post.js?v=visual-posts-1"></script>
+  <script defer src="tab-editor.js?v=auto-chord-1&moment-delete=1&legacy-chord-edit=1"></script>
+  <script defer src="tab-post.js?v=visual-posts-auto-chord-1"></script>
   <script defer src="post-links.js?v=links-1"></script>
   <script defer src="feed-search.js?v=user-search-1"></script>
   <script defer src="user-search.js?v=profile-search-1"></script>
@@ -26,7 +26,7 @@
   <script defer src="comment-moderation.js?v=comment-moderation-2"></script>
   <script defer src="comments.js?v=comment-ui-2"></script>
   <script defer src="publication-hero.js?v=author-post-check-1"></script>
-  <script defer src="app.js?v=post-avatar-fit-1&comments=3"></script>
+  <script defer src="app.js?v=post-avatar-fit-1&comments=3&tab-chords=1&moment-delete=1&legacy-chord-edit=1"></script>
 </head>
 <body>
   <div class="ambient ambient-one"></div><div class="ambient ambient-two"></div>
@@ -120,7 +120,7 @@
         </fieldset>
         <label for="tablature">Tablatura *</label>
         <section class="tab-editor" aria-label="Editor visual de tablatura">
-          <p class="editor-help">Toque nas casas para inserir e ouvir as notas. Escolha o tipo de cada momento: acordes ficam separados; dedilhados consecutivos ficam juntos.</p>
+          <p class="editor-help">Toque nas casas para inserir e ouvir notas; acordes reconhecíveis preenchem o nome automaticamente. Escolha o tipo de cada momento: acordes ficam separados; dedilhados consecutivos ficam juntos.</p>
           <div class="tab-editor-toolbar">
             <label class="chord-label" for="tabMode">Tipo deste momento</label>
             <select id="tabMode" class="chord-name" aria-describedby="editorStatus"><option value="chord">Acorde</option><option value="picking">Dedilhado</option></select>
@@ -135,6 +135,7 @@
             <button class="button button-ghost editor-action" id="tabPrev" type="button" disabled>← Anterior</button>
             <button class="button button-ghost editor-action" id="tabNext" type="button">Próximo →</button>
             <button class="button button-ghost editor-action" id="tabClear" type="button">Limpar momento</button>
+            <button class="button button-ghost editor-action editor-action-danger" id="tabRemove" type="button" aria-describedby="editorStatus">Apagar momento</button>
             <button class="button button-ghost editor-action" id="tabRebuild" type="button">Voltar ao editor visual</button>
           </div>
           <p id="editorStatus" class="editor-help editor-status" aria-live="polite">Clique nas casas para adicionar notas à tablatura.</p>

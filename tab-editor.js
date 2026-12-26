@@ -5,15 +5,94 @@
   else root.TabulaTabEditor = api;
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
   const STRINGS = ["e", "B", "G", "D", "A", "E"];
+  // Standard tuning, MIDI note numbers from the highest string to the lowest.
+  const OPEN_MIDI = [64, 59, 55, 50, 45, 40];
+  const NOTE_NAMES = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"];
+  const CHORD_TYPES = [
+    { suffix: "", intervals: [0, 4, 7] },
+    { suffix: "m", intervals: [0, 3, 7] },
+    { suffix: "7", intervals: [0, 4, 7, 10] },
+    { suffix: "maj7", intervals: [0, 4, 7, 11] },
+    { suffix: "m7", intervals: [0, 3, 7, 10] },
+    { suffix: "m7b5", intervals: [0, 3, 6, 10] },
+    { suffix: "mMaj7", intervals: [0, 3, 7, 11] },
+    { suffix: "dim7", intervals: [0, 3, 6, 9] }
+  ];
   const createState = () => ({ columns: [{}], current: 0 });
   const ensureColumn = state => state.columns[state.current] || (state.columns[state.current] = {});
+
+  function recognizeChord(column) {
+    if (!column || column.mode === "picking") return null;
+    const notes = [];
+    for (let stringIndex = 0; stringIndex < STRINGS.length; stringIndex++) {
+      const fret = column[stringIndex];
+      if (Number.isInteger(fret) && fret >= 0 && fret <= 36) {
+        notes.push({ midi: OPEN_MIDI[stringIndex] + fret, pc: (OPEN_MIDI[stringIndex] + fret) % 12 });
+      }
+    }
+    const pitchClasses = [...new Set(notes.map(note => note.pc))].sort((a, b) => a - b);
+    // Two-note/power chords and incomplete shapes do not identify a unique chord.
+    if (pitchClasses.length !== 3 && pitchClasses.length !== 4) return null;
+
+    const matches = [];
+    for (let root = 0; root < 12; root++) {
+      for (const type of CHORD_TYPES) {
+        if (type.intervals.length !== pitchClasses.length) continue;
+        const expected = type.intervals.map(interval => (root + interval) % 12).sort((a, b) => a - b);
+        if (expected.every((pitch, index) => pitch === pitchClasses[index])) {
+          matches.push({ root, suffix: type.suffix });
+        }
+      }
+    }
+    // Symmetric or enharmonic shapes can have multiple plausible roots. Do not guess.
+    if (matches.length !== 1) return null;
+
+    const bass = notes.reduce((lowest, note) => note.midi < lowest.midi ? note : lowest);
+    const { root, suffix } = matches[0];
+    return `${NOTE_NAMES[root]}${suffix}${bass.pc === root ? "" : `/${NOTE_NAMES[bass.pc]}`}`;
+  }
+
+  function updateAutomaticChord(column) {
+    // Legacy visual posts had chord labels but no provenance field. Treat those
+    // labels as manual; only labels explicitly tagged auto may be replaced.
+    if (column.acSource === "manual" || (column.ac && column.acSource !== "auto")) return;
+    const name = recognizeChord(column);
+    if (name) {
+      column.ac = name;
+      column.acSource = "auto";
+    } else if (column.acSource === "auto") {
+      delete column.ac;
+    }
+  }
+
+  function recognizeMissingChords(state) {
+    if (!state || !Array.isArray(state.columns)) return state;
+    for (const column of state.columns) {
+      if (!column) continue;
+      if (column.acSource === "manual") continue;
+      if (column.ac && column.acSource !== "auto") {
+        // A populated label without provenance predates auto-recognition.
+        column.acSource = "manual";
+        continue;
+      }
+      if (column.mode === "picking") continue;
+      const name = recognizeChord(column);
+      if (name) {
+        column.ac = name;
+        column.acSource = "auto";
+      }
+    }
+    return state;
+  }
+
   function setNote(state, stringIndex, fret) {
     if (!Number.isInteger(stringIndex) || stringIndex < 0 || stringIndex >= STRINGS.length) return;
     if (!Number.isInteger(fret) || fret < 0 || fret > 12) return;
     const col = ensureColumn(state);
-    if (col[stringIndex] === fret) { delete col[stringIndex]; return false; }
-    col[stringIndex] = fret;
-    return true;
+    if (col[stringIndex] === fret) delete col[stringIndex];
+    else col[stringIndex] = fret;
+    updateAutomaticChord(col);
+    return col[stringIndex] === fret;
   }
   // O mesmo timbre e afinação do Easy Tabs. O contexto nasce no próprio toque.
   const OPEN_FREQUENCIES = [329.6, 246.9, 196, 146.8, 110, 82.4];
@@ -41,9 +120,17 @@
       return true;
     } catch (_) { return false; }
   }
-  function setChord(state, chord) { ensureColumn(state).ac = String(chord || "").slice(0, 12); }
+  function setChord(state, chord) {
+    const column = ensureColumn(state);
+    column.ac = String(chord || "").slice(0, 12);
+    column.acSource = "manual";
+  }
   function setMode(state, mode) {
-    if (mode === "chord" || mode === "picking") ensureColumn(state).mode = mode;
+    if (mode !== "chord" && mode !== "picking") return;
+    const column = ensureColumn(state);
+    column.mode = mode;
+    if (mode === "picking" && column.acSource === "auto") delete column.ac;
+    if (mode === "chord") updateAutomaticChord(column);
   }
   function move(state, delta) {
     if (delta > 0) {
@@ -54,6 +141,26 @@
     } else state.current = Math.max(0, state.current + delta);
   }
   function clear(state) { state.columns[state.current] = ensureColumn(state).mode === "picking" ? { mode: "picking" } : {}; }
+  function removeMoment(state) {
+    if (!state || !Array.isArray(state.columns) || state.columns.length === 0) return null;
+    const currentIndex = Number.isInteger(state.current)
+      ? Math.max(0, Math.min(state.current, state.columns.length - 1))
+      : 0;
+    const activeColumn = state.columns[currentIndex] || {};
+    if (state.columns.length === 1) {
+      // Keep one editable moment; preserve its mode, but clear its notes/chord.
+      state.columns[0] = activeColumn.mode ? { mode: activeColumn.mode } : {};
+      state.current = 0;
+      return { removed: true, clearedLast: true, current: 0, remaining: 1 };
+    }
+
+    state.columns.splice(currentIndex, 1);
+    const activeIndex = state.columns.indexOf(activeColumn);
+    // Keep the same active moment when deleting elsewhere. If the active one
+    // was deleted, select the next moment at that position, or the new last.
+    state.current = activeIndex >= 0 ? activeIndex : Math.min(currentIndex, state.columns.length - 1);
+    return { removed: true, clearedLast: false, current: state.current, remaining: state.columns.length };
+  }
   function render(state) {
     const cols = state.columns.length ? state.columns : [{}];
     const blocks = [];
@@ -109,5 +216,5 @@
     return blocks.join("\n\n");
   }
 
-  return { STRINGS, createState, setNote, playNote, setChord, setMode, move, clear, render };
+  return { STRINGS, createState, setNote, playNote, setChord, setMode, move, clear, removeMoment, render, recognizeChord, recognizeMissingChords };
 });
