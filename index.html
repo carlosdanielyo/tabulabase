@@ -2,6 +2,7 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
+  <link rel="icon" type="image/png" href="tabula-user-logo.png">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#101014">
   <meta name="description" content="Compartilhe, descubra e aprenda músicas com tablaturas feitas pela comunidade.">
@@ -9,23 +10,26 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=likes-1">
+  <link rel="stylesheet" href="styles.css?v=external-links-search-1">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0"></script>
   <script src="config.js"></script>
   <script src="auth-utils.js"></script>
   <script src="auth-fetch.js?v=refresh-429-mitigation"></script>
-  <script src="profile-utils.js?v=perfil-1"></script>
+  <script src="profile-utils.js?v=profile-links-1"></script>
   <script defer src="tab-editor.js?v=acordes-dedilhados"></script>
   <script defer src="tab-post.js?v=visual-posts-1"></script>
-  <script defer src="profile.js?v=perfil-1"></script>
+  <script defer src="post-links.js?v=links-1"></script>
+  <script defer src="feed-search.js?v=user-search-1"></script>
+  <script defer src="user-search.js?v=profile-search-1"></script>
+  <script defer src="profile.js?v=profile-links-1"></script>
   <script defer src="likes.js?v=likes-1"></script>
-  <script defer src="app.js?v=likes-1"></script>
+  <script defer src="app.js?v=external-links-search-1"></script>
 </head>
 <body>
   <div class="ambient ambient-one"></div><div class="ambient ambient-two"></div>
   <header class="topbar">
     <a class="brand" href="#" aria-label="Tabula início"><span class="brand-mark">t</span><span>tabula<span class="brand-dot">.</span></span></a>
-    <div class="header-search"><span class="search-icon">⌕</span><input id="searchInput" type="search" placeholder="Buscar música, artista ou autor..." aria-label="Buscar"></div>
+    <div class="header-search"><span class="search-icon">⌕</span><input id="searchInput" type="search" placeholder="Buscar música, artista ou autor..." aria-label="Buscar" aria-controls="userSearchResults" aria-autocomplete="list"><div id="userSearchResults" class="user-search-results hidden" role="listbox" aria-label="Perfis correspondentes" aria-live="polite"></div></div>
     <div class="header-actions">
       <span id="authLoading" aria-live="polite">Restaurando sessão...</span>
       <button class="button button-ghost hidden" id="loginOpen">Entrar</button>
@@ -98,12 +102,19 @@
   <!-- Modal de publicação -->
   <div class="modal-backdrop hidden" id="postModal">
     <section class="modal post-modal" role="dialog" aria-modal="true" aria-labelledby="postModalTitle">
-      <button class="modal-close" data-close="postModal" aria-label="Fechar">×</button>
+      <button id="postClose" class="modal-close" data-close="postModal" aria-label="Fechar">×</button>
       <div class="eyebrow"><span class="eyebrow-line"></span> COMPARTILHE SEU SOM</div>
       <h2 id="postModalTitle">Nova tablatura</h2><p class="modal-subtitle">Organize os detalhes e deixe a música falar.</p>
       <form id="postForm">
         <div class="form-two"><div><label for="songTitle">Nome da música *</label><input id="songTitle" maxlength="100" placeholder="Ex.: Nothing Else Matters" required></div><div><label for="artist">Artista *</label><input id="artist" maxlength="100" placeholder="Ex.: Metallica" required></div></div>
         <label for="description">Descrição</label><textarea id="description" maxlength="800" rows="3" placeholder="Dicas, afinação, nível de dificuldade..."></textarea>
+        <fieldset class="external-links-fields"><legend>Links externos <span>(opcional, até 5)</span></legend><p>Adicione links de áudio, vídeo ou outras referências. Use endereços http:// ou https://.</p>
+          <div class="external-link-row"><label for="externalLinkLabel1">Nome do link 1</label><input id="externalLinkLabel1" maxlength="100" placeholder="Ex.: Ouvir a música"><label for="externalLinkUrl1">URL</label><input id="externalLinkUrl1" maxlength="2048" placeholder="https://exemplo.com/musica"></div>
+          <div class="external-link-row"><label for="externalLinkLabel2">Nome do link 2</label><input id="externalLinkLabel2" maxlength="100" placeholder="Ex.: Vídeo tutorial"><label for="externalLinkUrl2">URL</label><input id="externalLinkUrl2" maxlength="2048" placeholder="https://exemplo.com/video"></div>
+          <div class="external-link-row"><label for="externalLinkLabel3">Nome do link 3</label><input id="externalLinkLabel3" maxlength="100" placeholder="Ex.: Partitura"><label for="externalLinkUrl3">URL</label><input id="externalLinkUrl3" maxlength="2048" placeholder="https://exemplo.com/partitura"></div>
+          <div class="external-link-row"><label for="externalLinkLabel4">Nome do link 4</label><input id="externalLinkLabel4" maxlength="100" placeholder="Ex.: Cifra"><label for="externalLinkUrl4">URL</label><input id="externalLinkUrl4" maxlength="2048" placeholder="https://exemplo.com/cifra"></div>
+          <div class="external-link-row"><label for="externalLinkLabel5">Nome do link 5</label><input id="externalLinkLabel5" maxlength="100" placeholder="Ex.: Outra referência"><label for="externalLinkUrl5">URL</label><input id="externalLinkUrl5" maxlength="2048" placeholder="https://exemplo.com"></div>
+        </fieldset>
         <label for="tablature">Tablatura *</label>
         <section class="tab-editor" aria-label="Editor visual de tablatura">
           <p class="editor-help">Toque nas casas para inserir e ouvir as notas. Escolha o tipo de cada momento: acordes ficam separados; dedilhados consecutivos ficam juntos.</p>
@@ -146,10 +157,20 @@
         <button class="button button-danger profile-signout" id="profileSignOut" type="button">Sair da conta</button>
       </div>
       <p id="profileBio" class="profile-bio"></p>
+      <section id="profileLinksSection" class="profile-links-section hidden" aria-label="Links deste perfil">
+        <h3>Links</h3><div id="profileExternalLinks" class="profile-external-links"></div>
+      </section>
       <section id="profileEdit" class="profile-edit hidden" aria-label="Editar seu perfil">
         <label for="profileBioInput">Biografia</label>
         <textarea id="profileBioInput" maxlength="500" rows="4" placeholder="Conte um pouco sobre você e sua música..."></textarea>
         <div class="profile-edit-meta"><span>Até 500 caracteres</span><span id="profileBioCount">0 / 500</span></div>
+        <fieldset class="profile-link-editor">
+          <legend>Links externos</legend>
+          <p class="form-hint">Adicione até 5 links HTTP ou HTTPS, como seu portfólio ou redes sociais.</p>
+          <p id="profileLinksSchemaNotice" class="profile-schema-warning hidden" role="status">O banco ainda não tem a coluna de links. Foto e biografia continuam funcionando; links só poderão ser salvos após a atualização do banco.</p>
+          <div id="profileLinkRows" class="profile-link-rows"></div>
+          <button class="button button-ghost profile-link-add" id="profileLinkAdd" type="button">＋ Adicionar link</button>
+        </fieldset>
         <label for="profileAvatarFile">Foto de perfil</label>
         <input id="profileAvatarFile" type="file" accept="image/jpeg,image/png,image/webp">
         <p class="form-hint">JPEG, PNG ou WebP; até 2 MB. A imagem é redimensionada e salva em WebP.</p>
