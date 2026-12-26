@@ -109,7 +109,7 @@ function createPage({ refreshFailure = null, seedPosts = [], missingLinksColumn 
             data: table === 'posts' ? insertedPosts.map(post => ({
               ...post,
               created_at: '2026-12-25T12:00:00Z',
-              profiles: { username: 'publisher', avatar_path: null }
+              profiles: { username: post.username || 'publisher', avatar_path: post.profileAvatar || null }
             })) : [],
             error: null
           };
@@ -118,7 +118,7 @@ function createPage({ refreshFailure = null, seedPosts = [], missingLinksColumn 
       return query;
     }
   };
-  const profileApi = { init() {}, avatarUrl() { return ''; } };
+  const profileApi = { init() {}, avatarUrl(path) { return path ? `https://storage.invalid/${path}` : ''; } };
   const fakeWindow = {
     TABULA_CONFIG: { SUPABASE_URL: 'https://example.invalid', SUPABASE_ANON_KEY: 'public-test-key' },
     supabase: { createClient: () => ({ auth, from: table => db.from(table) }) },
@@ -299,6 +299,30 @@ test('publica notas como dados completos e o feed as mostra em braços visuais o
   assert.doesNotMatch(feed, /<script>|<img/);
 });
 
+
+test('avatar do autor no feed mantém recorte, fallback e identidade com nomes longos', async () => {
+  const longUsername = 'autor_' + 'nome_muito_longo'.repeat(8);
+  const page = createPage({ seedPosts: [
+    { id: 'avatar-image', user_id: 'artist-1', username: longUsername, profileAvatar: 'artist-1/550e8400-e29b-41d4-a716-446655440001.webp', title: 'Foto quadrada', artist: 'Artista', tab: 'e|--0--' },
+    { id: 'avatar-fallback', user_id: 'artist-2', username: 'Sem foto', profileAvatar: null, title: 'Fallback', artist: 'Artista', tab: 'e|--0--' }
+  ] });
+  await new Promise(resolve => setImmediate(resolve));
+  const feed = page.element('feed').innerHTML;
+  assert.match(feed, /class="post-avatar-fallback" aria-hidden="true">A<\/span>/, 'a inicial fica pronta por baixo da imagem');
+  assert.match(feed, /class="post-avatar"[^>]*>[\s\S]*?<img src="https:\/\/storage\.invalid\/artist-1\/550e8400-e29b-41d4-a716-446655440001\.webp" alt="" onerror="this\.remove\(\)">/);
+  assert.match(feed, /class="post-identity"/);
+  assert.ok(feed.includes(`@${longUsername}`), 'nome longo segue presente para quebra sem pressionar o avatar');
+  assert.match(feed, /data-profile-id="artist-2"[^>]*><span class="post-avatar-fallback" aria-hidden="true">S<\/span><\/button>/, 'post sem foto conserva apenas o fallback textual');
+
+  const css = fs.readFileSync(path.join(__dirname, '..', 'styles.css'), 'utf8');
+  assert.match(css, /\.post-avatar\{[^}]*flex:0 0 42px[^}]*width:42px[^}]*height:42px[^}]*aspect-ratio:1\/1[^}]*overflow:hidden[^}]*border-radius:50%/);
+  assert.match(css, /\.post-avatar img\{[^}]*width:100%[^}]*height:100%[^}]*object-fit:cover[^}]*object-position:50% 50%/);
+  assert.match(css, /\.post-identity\{[^}]*min-width:0/);
+  assert.match(css, /\.post-top \.post-author\{[^}]*overflow-wrap:anywhere/);
+  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  assert.match(html, /styles\.css\?v=post-avatar-fit-1/);
+  assert.match(html, /app\.js\?v=post-avatar-fit-1/, 'bundle cache-busting acompanha a alteração do app.js');
+});
 
 test('feed limita HTML acumulado e mostra prévia legível nos posts excedentes', async () => {
   const state = editor.createState();
