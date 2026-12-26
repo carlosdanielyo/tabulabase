@@ -29,14 +29,14 @@ function startPage(storage, options = {}) {
   }
   let callback;
   let clientOptions;
-  const db = { select() { return this; }, order() { return this; }, limit: async () => ({ data: [], error: null }), eq() { return this; }, maybeSingle: async () => ({ data: { username: 'tester' }, error: null }) };
+  const db = { select() { return this; }, order() { return this; }, limit: async () => ({ data: [], error: null }), eq() { return this; }, maybeSingle: async () => ({ data: { username: 'tester', avatar_path: options.avatarPath || null }, error: null }) };
   const auth = {
     onAuthStateChange(cb) { callback = cb; },
     async signInWithPassword() { storage.session = { user: { id: 'test-user', email: 'test@example.invalid' } }; callback('SIGNED_IN', storage.session); return { data: { session: storage.session }, error: null }; },
     async getSession() { return { data: { session: storage.session }, error: null }; },
     async signOut() { if (options.failSignout) return { error: new Error('offline') }; storage.session = null; callback('SIGNED_OUT', null); return { error: null }; }
   };
-  const profileApi = { opened: null, init() {}, open(id) { this.opened = id; }, avatarUrl() { return ''; } };
+  const profileApi = { opened: null, syncedAvatars: [], init() {}, open(id) { this.opened = id; }, syncHeaderAvatar(profile, user) { this.syncedAvatars.push({ path: profile?.avatar_path || null, userId: user?.id || null }); }, avatarUrl() { return ''; } };
   const fakeWindow = {
     TABULA_CONFIG: { SUPABASE_URL: 'https://example.invalid', SUPABASE_ANON_KEY: 'public-test-key' },
     supabase: { createClient(url, key, opts) { clientOptions = opts; return { auth, from: () => db }; } },
@@ -61,7 +61,8 @@ test('app inicia com fetch nativo se o script de mitigação não carregou', asy
 
 test('login simulado persiste numa nova página e sair limpa sessão', async () => {
   const storage = { session: null };
-  const first = startPage(storage);
+  const avatarPath = 'test-user/550e8400-e29b-41d4-a716-446655440000.webp';
+  const first = startPage(storage, { avatarPath });
   assert.equal(first.options.auth.persistSession, true);
   assert.equal(first.options.auth.autoRefreshToken, true);
   assert.equal(typeof first.options.global.fetch, 'function', 'the refresh-only fetch wrapper is injected');
@@ -73,10 +74,12 @@ test('login simulado persiste numa nova página e sair limpa sessão', async () 
   await first.element('authForm').handlers.submit({ preventDefault() {} });
   await tick();
   assert.equal(first.element('userMenu').classList.contains('hidden'), false);
-  const reloaded = startPage(storage);
+  assert.ok(first.profileApi.syncedAvatars.some(item => item.userId === 'test-user' && item.path === avatarPath));
+  const reloaded = startPage(storage, { avatarPath });
   assert.equal(reloaded.element('loginOpen').classList.contains('hidden'), true);
   reloaded.initial(); await tick();
   assert.equal(reloaded.element('userMenu').classList.contains('hidden'), false);
+  assert.ok(reloaded.profileApi.syncedAvatars.some(item => item.userId === 'test-user' && item.path === avatarPath));
   assert.equal(reloaded.element('loginOpen').classList.contains('hidden'), true);
   await reloaded.element('userMenu').click(); await tick();
   assert.equal(storage.session.user.id, 'test-user', 'abrir conta não deve desconectar');

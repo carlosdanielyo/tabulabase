@@ -7,6 +7,7 @@ const authUtils = require('../auth-utils.js');
 const editor = require('../tab-editor.js');
 const tabPost = require('../tab-post.js');
 const likes = require('../likes.js');
+const feedSearch = require('../feed-search.js');
 const script = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
 
 const session = { user: { id: 'current-user', email: 'user@example.invalid' } };
@@ -61,7 +62,7 @@ function createPage(postResponse, rpcResponse = async () => ({ data: [], error: 
     supabase: { createClient() { return { auth, from: table => db.from(table), rpc: (_name, args) => db.rpc(args) }; } },
     fetch: globalThis.fetch,
     TabulaAuthUtils: authUtils, TabulaTabEditor: editor, TabulaTabPost: tabPost,
-    TabulaLikes: likes, TabulaProfile: profile,
+    TabulaLikes: likes, TabulaProfile: profile, TabulaFeedSearch: feedSearch,
     setTimeout(fn, delay) { if (delay === 0) { if (options.deferAuth) deferred.push(fn); else queueMicrotask(fn); } return 1; }, open() {}
   };
   const context = {
@@ -297,4 +298,40 @@ test('pesquisa e visualização Minhas continuam funcionando após carregar', as
   assert.equal(page.element('postCount').textContent, '1 tablatura');
   assert.match(page.element('feed').innerHTML, /Guitar song/);
   assert.doesNotMatch(page.element('feed').innerHTML, /Piano song/);
+});
+
+
+test('busca do feed aceita @, ignora caixa e acentos no username e tolera perfil sem username', async () => {
+  const page = createPage(async () => ({
+    data: [
+      { ...post('carlos', 'Acorde solar', 'carlos-id'), profiles: { username: 'Carlos', avatar_path: null } },
+      { ...post('legacy', 'Ritmo antigo', 'legacy-id'), profiles: { username: null, avatar_path: null } },
+      { ...post('other', 'Música do coração', 'other-id'), profiles: { username: 'OutraPessoa', avatar_path: null } }
+    ],
+    error: null
+  }));
+  page.initial();
+  await settle();
+
+  const search = page.element('searchInput');
+  search.value = ' @CÁRLOS ';
+  search.handlers.input();
+  assert.equal(page.element('postCount').textContent, '1 tablatura');
+  assert.match(page.element('feed').innerHTML, /Acorde solar/);
+  assert.doesNotMatch(page.element('feed').innerHTML, /Ritmo antigo|Música do coração/);
+
+  search.value = '@músico';
+  search.handlers.input();
+  assert.equal(page.element('postCount').textContent, '0 tablaturas');
+  assert.equal(page.element('emptyState').classList.contains('hidden'), false);
+
+  search.value = 'Ritmo antigo';
+  search.handlers.input();
+  assert.equal(page.element('postCount').textContent, '1 tablatura');
+  assert.match(page.element('feed').innerHTML, /Ritmo antigo/);
+
+  search.value = 'Música';
+  search.handlers.input();
+  assert.equal(page.element('postCount').textContent, '1 tablatura');
+  assert.match(page.element('feed').innerHTML, /Música do coração/);
 });

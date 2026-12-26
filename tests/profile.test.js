@@ -32,3 +32,37 @@ test('só resolve o caminho WebP UUID dentro da pasta do próprio usuário', () 
   assert.equal(utils.validAvatarPath('https://evil.invalid/photo.webp', 'user-123'), false);
   assert.equal(utils.validAvatarPath('../550e8400-e29b-41d4-a716-446655440000.webp', 'user-123'), false);
 });
+
+
+test('valida links externos com limites e mantém somente campos seguros', () => {
+  const valid = utils.validateExternalLinks([
+    { label: '  Meu site  ', url: 'https://example.com/perfil' },
+    { label: 'Blog', url: 'http://blog.example' },
+  ]);
+  assert.equal(valid.error, null);
+  assert.deepEqual(valid.links, [
+    { label: 'Meu site', url: 'https://example.com/perfil' },
+    { label: 'Blog', url: 'http://blog.example/' },
+  ]);
+  assert.equal(utils.validateExternalLinks([{ label: 'x'.repeat(101), url: 'https://example.com' }]).error.includes('100'), true);
+  assert.equal(utils.validateExternalLinks([{ label: 'site', url: `https://example.com/${'a'.repeat(2040)}` }]).error.includes('2048'), true);
+  assert.equal(utils.validateExternalLinks(Array.from({ length: 6 }, (_, i) => ({ label: `site ${i}`, url: `https://site${i}.example` }))).error.includes('5 links'), true);
+});
+
+test('recusa esquemas ativos, URLs inválidas, credenciais e espaços', () => {
+  for (const url of ['javascript:alert(1)', 'data:text/html,hello', 'ftp://example.com', 'https://', 'https://user:pass@example.com', 'https://example.com/a b']) {
+    assert.ok(utils.validateExternalLinks([{ label: 'link', url }]).error, `deveria recusar ${url}`);
+  }
+});
+
+test('links inválidos persistidos nunca chegam à interface como hrefs', () => {
+  const links = utils.safeExternalLinks([
+    { label: 'Seguro', url: 'https://example.com' },
+    { label: '<script>', url: 'javascript:alert(1)' },
+    { label: 'Demais', url: 'https://safe.example' },
+  ]);
+  assert.deepEqual(links, [
+    { label: 'Seguro', url: 'https://example.com/' },
+    { label: 'Demais', url: 'https://safe.example/' },
+  ]);
+});
