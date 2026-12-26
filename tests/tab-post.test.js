@@ -115,3 +115,18 @@ test('a faixa de momentos mantém navegação horizontal e layout de tela estrei
   assert.match(css, /@media\s*\(max-width:\s*520px\)/);
   assert.match(css, /scroll-snap-type:x proximity/);
 });
+
+
+test('codec persists recognition origin and keeps legacy chord labels untouched', () => {
+  const state = editor.createState();
+  editor.setChord(state, 'F#');
+  editor.setNote(state, 0, 0);
+  const restored = post.decode(post.encode(state, editor.render(state)));
+  assert.equal(restored.columns[0].ac, 'F#');
+  assert.equal(restored.columns[0].acSource, 'manual');
+
+  const autoState = { columns: [{ mode: 'chord', ac: 'Bb', acSource: 'auto', 1: 3 }], current: 0 };
+  assert.equal(post.decode(post.encode(autoState, 'text')).columns[0].acSource, 'auto');
+  assert.equal(post.decode(post.MARKER + JSON.stringify({ version: 1, columns: [{ mode: 'chord', ac: 'C' }], text: 'old' })).columns[0].acSource, undefined);
+  assert.equal(post.encode({ columns: [{ mode: 'chord', acSource: 'unknown' }] }, 'text'), null);
+});

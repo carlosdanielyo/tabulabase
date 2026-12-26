@@ -34,6 +34,10 @@
       if (typeof value.ac !== "string" || value.ac.length > 32) return null;
       column.ac = value.ac;
     }
+    if (value.acSource != null) {
+      if (value.acSource !== "manual" && value.acSource !== "auto") return null;
+      column.acSource = value.acSource;
+    }
     for (let index = 0; index < STRINGS.length; index++) {
       if (value[index] == null) continue;
       if (!Number.isInteger(value[index]) || value[index] < 0 || value[index] > 36) return null;

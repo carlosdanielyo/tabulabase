@@ -590,3 +590,90 @@ test('excluir conclui sem aguardar consulta de visibilidade suspensa', async () 
     page.releaseHeroCheck();
   }
 });
+
+
+test('editing a legacy visual post backfills missing chords across moments and survives a save/reload cycle', async () => {
+  const legacyColumns = [
+    { mode: 'chord', ac: '', 0: 0, 1: 1, 2: 0, 3: 2, 4: 3 }, // e0 B1 G0 D2 A3 = C
+    { mode: 'picking', ac: 'Am (dedilhado)', 0: 5, 2: 7 },
+    { mode: 'chord', ac: 'C antigo', 0: 0, 1: 1, 2: 0, 3: 2, 4: 3 }
+  ];
+  const legacy = {
+    id: 'legacy-visual-missing-chords', user_id: SESSION.user.id,
+    title: 'Post visual antigo', artist: 'Artista', description: 'Dados antigos preservados',
+    tab: tabPost.MARKER + JSON.stringify({ version: 1, columns: legacyColumns, text: 'texto de apoio antigo' })
+  };
+  const page = createPage({ seedPosts: [legacy] });
+  const changeNote = (string, fret) => page.element('fretboard').handlers.click({
+    target: { closest: () => ({ dataset: { string: String(string), fret: String(fret) } }) }
+  });
+
+  await page.edit(legacy.id, () => {
+    assert.equal(page.element('chordName').value, 'C', 'C is inferred as soon as edit opens, without note changes');
+    assert.equal(page.element('tabMode').value, 'chord');
+    page.element('tabNext').click();
+    assert.equal(page.element('tabMode').value, 'picking');
+    assert.equal(page.element('chordName').value, 'Am (dedilhado)');
+    page.element('tabNext').click();
+    assert.equal(page.element('chordName').value, 'C antigo');
+    changeNote(4, 3);
+    assert.equal(page.element('chordName').value, 'C antigo', 'legacy label is not replaced by note edits');
+  });
+
+  const stored = page.insertedPosts.find(post => post.id === legacy.id);
+  const saved = tabPost.decode(stored.tab);
+  assert.equal(stored.title, legacy.title);
+  assert.equal(stored.description, legacy.description);
+  assert.equal(saved.columns[0].ac, 'C');
+  assert.equal(saved.columns[0].acSource, 'auto');
+  assert.deepEqual(saved.columns[0], { ...legacyColumns[0], ac: 'C', acSource: 'auto' });
+  assert.deepEqual(saved.columns[1], { ...legacyColumns[1], acSource: 'manual' }, 'dedilhado data and old text label are retained');
+  assert.equal(saved.columns[2].ac, 'C antigo');
+  assert.equal(saved.columns[2].acSource, 'manual');
+  assert.equal(saved.columns[2][4], undefined, 'the intentional note edit was saved');
+
+  await page.edit(legacy.id, () => {
+    assert.equal(page.element('chordName').value, 'C');
+    page.element('tabNext').click();
+    assert.equal(page.element('chordName').value, 'Am (dedilhado)');
+    page.element('tabNext').click();
+    assert.equal(page.element('chordName').value, 'C antigo');
+  });
+  const reloaded = tabPost.decode(page.insertedPosts.find(post => post.id === legacy.id).tab);
+  assert.equal(reloaded.columns[0].acSource, 'auto');
+  assert.equal(reloaded.columns[1].mode, 'picking');
+  assert.equal(reloaded.columns[1][0], 5);
+  assert.equal(reloaded.columns[2].acSource, 'manual');
+});
+
+test('legacy manual chord name without provenance is never auto-overwritten on note changes', async () => {
+  const columns = [{ mode: 'chord', ac: 'C escrito pelo usuário', 0: 0, 1: 1, 2: 0, 3: 2, 4: 3 }];
+  const post = {
+    id: 'legacy-manual-label', user_id: SESSION.user.id, title: 'Acorde manual', artist: 'Artista', description: '',
+    tab: tabPost.MARKER + JSON.stringify({ version: 1, columns, text: '' })
+  };
+  const page = createPage({ seedPosts: [post] });
+  await page.edit(post.id, () => {
+    assert.equal(page.element('chordName').value, 'C escrito pelo usuário');
+    page.element('fretboard').handlers.click({ target: { closest: () => ({ dataset: { string: '4', fret: '3' } }) } });
+    assert.equal(page.element('chordName').value, 'C escrito pelo usuário');
+  });
+  const saved = tabPost.decode(page.insertedPosts[0].tab);
+  assert.equal(saved.columns[0].ac, 'C escrito pelo usuário');
+  assert.equal(saved.columns[0].acSource, 'manual');
+});
+
+test('malformed visual payload and old free-text posts stay verbatim in the text editor', async () => {
+  for (const [id, tab] of [
+    ['malformed-visual', tabPost.MARKER + JSON.stringify({ version: 99, columns: [], text: '' })],
+    ['old-free-text', 'e|--0--\nB|--1--\nG|--0--\n# an old note; preserve exactly']
+  ]) {
+    const post = { id, user_id: SESSION.user.id, title: id, artist: 'Artista', description: '', tab };
+    const page = createPage({ seedPosts: [post] });
+    await page.edit(id, () => {
+      assert.equal(page.element('tablature').value, tab);
+      assert.equal(page.element('tabMode').disabled, true, 'unparsed data stays in plain-text mode');
+    });
+    assert.equal(page.insertedPosts[0].tab, tab, 'saving without edits must not coerce or destroy the original text');
+  }
+});

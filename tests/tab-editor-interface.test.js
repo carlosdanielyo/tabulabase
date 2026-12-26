@@ -9,7 +9,7 @@ const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
 test('publishing modal contains every visual editor control wired by app.js', () => {
   for (const id of [
     'tablature', 'tabMode', 'chordName', 'editorMoment', 'editorStatus', 'fretboard',
-    'tabPrev', 'tabNext', 'tabClear', 'tabRebuild', 'charCount'
+    'tabPrev', 'tabNext', 'tabClear', 'tabRemove', 'tabRebuild', 'charCount'
   ]) {
     assert.match(html, new RegExp(`\\bid=["']${id}["']`), `missing #${id}`);
   }
@@ -27,4 +27,23 @@ test('publicações antigas continuam exibindo o texto salvo, sem reformatá-lo 
   assert.match(app, /fallbackText\(t\.tab,20000\)/, 'a visualização ampliada usa texto salvo e escapado');
   assert.ok(app.includes('tab:tabValue'), 'a publicação persiste o valor final validado');
   assert.doesNotMatch(app, /TabulaTabEditor\.render\([^)]*tab/);
+});
+
+
+test('moment deletion is confirmed, stays local to the editor, and cannot remove a post', () => {
+  assert.match(html, /id="tabRemove"[^>]*aria-describedby="editorStatus"/);
+  assert.match(app, /a\("tabRemove"\)\.disabled=d/);
+  assert.match(app, /window\.confirm\(prompt\)[\s\S]{0,120}i\.removeMoment\(l\)/);
+  assert.match(app, /Único momento|único momento/);
+  assert.match(app, /Um momento vazio foi mantido/);
+  const removeStart = app.indexOf('a("tabRemove").addEventListener');
+  const removeEnd = app.indexOf('),p(),s.search.addEventListener', removeStart);
+  assert.ok(removeStart >= 0 && removeEnd > removeStart, 'removal handler is present');
+  assert.doesNotMatch(app.slice(removeStart, removeEnd), /from\("posts"\)\.delete/);
+});
+
+test('editor changes keep moment-delete and legacy chord cache-busters', () => {
+  assert.match(html, /styles\.css\?v=[^" ]*moment-delete=1/);
+  assert.match(html, /tab-editor\.js\?v=[^" ]*moment-delete=1&legacy-chord-edit=1/);
+  assert.match(html, /app\.js\?v=[^" ]*moment-delete=1&legacy-chord-edit=1/);
 });
