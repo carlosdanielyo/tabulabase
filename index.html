@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=external-links-search-1">
+  <link rel="stylesheet" href="styles.css?v=publication-hero-1">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0"></script>
   <script src="config.js"></script>
   <script src="auth-utils.js?v=auth-state-2"></script>
@@ -23,7 +23,8 @@
   <script defer src="user-search.js?v=profile-search-1"></script>
   <script defer src="profile.js?v=profile-links-1"></script>
   <script defer src="likes.js?v=likes-2"></script>
-  <script defer src="app.js?v=auth-likes-session-2"></script>
+  <script defer src="publication-hero.js?v=author-post-check-1"></script>
+  <script defer src="app.js?v=publication-hero-1"></script>
 </head>
 <body>
   <div class="ambient ambient-one"></div><div class="ambient ambient-two"></div>
@@ -34,6 +35,7 @@
       <span id="authLoading" aria-live="polite">Restaurando sessão...</span>
       <button class="button button-ghost hidden" id="loginOpen">Entrar</button>
       <button class="button button-primary hidden" id="signupOpen">Criar conta <span>↗</span></button>
+      <button class="button button-primary hidden" id="publishTop" type="button">＋ Publicar</button>
       <button class="avatar-button hidden" id="userMenu" aria-label="Abrir perfil"></button>
     </div>
   </header>
@@ -50,12 +52,11 @@
     </aside>
 
     <section class="content">
-      <section class="hero">
+      <section class="hero" id="communityHero">
         <div class="hero-copy">
           <div class="eyebrow"><span class="eyebrow-line"></span> COMUNIDADE DE MÚSICOS</div>
           <h1>Toque. Compartilhe.<br><span>Descubra.</span></h1>
           <p>Encontre sua próxima música favorita ou compartilhe aquela tablatura que você aprendeu.</p>
-          <button class="button button-primary hero-button" id="publishHero">＋ Publicar tablatura</button>
         </div>
         <div class="hero-art" aria-hidden="true">
           <div class="art-ring ring-one"></div><div class="art-ring ring-two"></div>
@@ -72,7 +73,7 @@
       <div id="feed" class="feed-grid">
         <div class="loading-state"><span class="loader"></span><p>Preparando o palco...</p></div>
       </div>
-      <div id="emptyState" class="empty-state hidden"><div class="empty-symbol">♫</div><h3>Nenhuma tablatura por aqui ainda</h3><p>Que tal ser a primeira pessoa a compartilhar uma música?</p><button class="button button-primary" id="emptyPublish">Publicar primeira tablatura</button></div>
+      <div id="emptyState" class="empty-state hidden"><div class="empty-symbol">♫</div><h3>Nenhuma tablatura por aqui ainda</h3><p>Que tal ser a primeira pessoa a compartilhar uma música?</p></div>
       <div id="notice" class="notice hidden" role="status"></div>
     </section>
   </main>
