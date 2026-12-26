@@ -8,11 +8,12 @@ const editor = require('../tab-editor.js');
 const tabPost = require('../tab-post.js');
 const postLinks = require('../post-links.js');
 const feedSearch = require('../feed-search.js');
+const publicationHero = require('../publication-hero.js');
 const script = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
 
 const SESSION = { user: { id: 'publisher-1', email: 'publisher@example.invalid' } };
 
-function createPage({ refreshFailure = null, seedPosts = [], missingLinksColumn = false, updateFailure = null, deferUpdate = false } = {}) {
+function createPage({ refreshFailure = null, seedPosts = [], missingLinksColumn = false, updateFailure = null, deferUpdate = false, deferHeroCheck = false } = {}) {
   const nodes = new Map();
   function element(id) {
     if (!nodes.has(id)) {
@@ -40,6 +41,9 @@ function createPage({ refreshFailure = null, seedPosts = [], missingLinksColumn 
 
   let releaseUpdate;
   const updateGate = deferUpdate ? new Promise(resolve => { releaseUpdate = resolve; }) : null;
+  let releaseHeroCheck;
+  const heroCheckGate = deferHeroCheck ? new Promise(resolve => { releaseHeroCheck = resolve; }) : null;
+  let heroQueryCalls = 0;
   let authListener;
   let signOutCalls = 0;
   let storedSession = { user: { id: SESSION.user.id, email: SESSION.user.email } };
@@ -63,6 +67,13 @@ function createPage({ refreshFailure = null, seedPosts = [], missingLinksColumn 
         order() { return this; },
         eq(key, value) { this.filters[key] = value; return this; },
         update(row) { this.updateRow = row; return this; },
+        delete() { this.deleteRow = true; return this; },
+        then(resolve, reject) {
+          if (!this.deleteRow) return Promise.resolve({ data: null, error: null }).then(resolve, reject);
+          const index = insertedPosts.findIndex(post => post.id === this.filters.id);
+          if (index >= 0) insertedPosts.splice(index, 1);
+          return Promise.resolve({ data: null, error: null }).then(resolve, reject);
+        },
         maybeSingle: async function() {
           if (this.updateRow) {
             if (updateGate) await updateGate;
@@ -81,6 +92,11 @@ function createPage({ refreshFailure = null, seedPosts = [], missingLinksColumn 
           return { error: null };
         },
         limit: async function() {
+          if (table === 'posts' && this.selectedColumns === 'id') {
+            heroQueryCalls += 1;
+            if (heroCheckGate) await heroCheckGate;
+            return { data: insertedPosts.filter(post => post.user_id === SESSION.user.id).slice(0, 1).map(post => ({ id: post.id })), error: null };
+          }
           feedQueries.push(table);
           if (table === 'posts' && missingLinksColumn && this.selectedColumns.includes('external_links')) {
             return { data: null, error: Object.assign(new Error('column external_links does not exist'), { code: '42703' }) };
@@ -113,6 +129,7 @@ function createPage({ refreshFailure = null, seedPosts = [], missingLinksColumn 
     TabulaTabPost: tabPost,
     TabulaPostLinks: postLinks,
     TabulaFeedSearch: feedSearch,
+    TabulaPublicationHero: publicationHero,
     TabulaLikes: { createController: () => ({
       get: () => ({ liked: false, count: 0 }), isPending: () => false, isReady: () => true,
       load: async () => {}, setSession() {}
@@ -145,6 +162,13 @@ function createPage({ refreshFailure = null, seedPosts = [], missingLinksColumn 
     updateQueries,
     get signOutCalls() { return signOutCalls; },
     releaseUpdate() { releaseUpdate?.(); },
+    releaseHeroCheck() { releaseHeroCheck?.(); },
+    get heroQueryCalls() { return heroQueryCalls; },
+    async deletePost(postId) {
+      await new Promise(resolve => setImmediate(resolve));
+      const event = { target: { closest(selector) { return selector === '[data-delete]' ? { dataset: { delete: postId } } : null; } } };
+      await element('feed').handlers.click(event);
+    },
     async edit(postId, change = () => {}) {
       await new Promise(resolve => setImmediate(resolve));
       const event = { target: { closest(selector) { return selector === '[data-edit]' ? { dataset: { edit: postId } } : null; } } };
@@ -159,7 +183,7 @@ function createPage({ refreshFailure = null, seedPosts = [], missingLinksColumn 
       element('songTitle').value = 'Música com links';
       element('artist').value = 'Artista';
       element('tablature').value = 'e|--0--';
-      element('publishHero').click();
+      element('publishTop').click();
       links.forEach((link, index) => {
         element(`externalLinkLabel${index + 1}`).value = link.label;
         element(`externalLinkUrl${index + 1}`).value = link.url;
@@ -172,18 +196,18 @@ function createPage({ refreshFailure = null, seedPosts = [], missingLinksColumn 
       element('artist').value = 'Artista de teste';
       element('description').value = '';
       element('tablature').value = 'e|--0--';
-      element('publishHero').click();
+      element('publishTop').click();
       await element('postForm').handlers.submit({ preventDefault() {} });
     },
     async publishText(text) {
       await new Promise(resolve => setImmediate(resolve));
-      element('publishHero').click();
+      element('publishTop').click();
       const tab = element('tablature'); tab.value = text; tab.handlers.input({ target: tab });
       await element('postForm').handlers.submit({ preventDefault() {} });
     },
     async publishOversizedVisual() {
       await new Promise(resolve => setImmediate(resolve));
-      element('publishHero').click();
+      element('publishTop').click();
       const fretboard = element('fretboard');
       fretboard.handlers.click({ target: { closest: () => ({ dataset: { string: '0', fret: '12' } }) } });
       for (let i = 1; i < 170; i++) element('tabNext').click();
@@ -194,7 +218,7 @@ function createPage({ refreshFailure = null, seedPosts = [], missingLinksColumn 
       element('songTitle').value = 'Acordes no braço';
       element('artist').value = 'Artista';
       element('description').value = '';
-      element('publishHero').click();
+      element('publishTop').click();
       const chord = element('chordName');
       chord.value = '<img onerror';
       chord.handlers.input({ target: chord });
@@ -474,7 +498,7 @@ test('salvamento pendente bloqueia abrir outra edição e mantém o rascunho atu
   page.element('songTitle').value = 'Primeira editada';
   const pending = page.element('postForm').handlers.submit({ preventDefault() {} });
   await new Promise(resolve => setImmediate(resolve));
-  page.element('publishHero').click();
+  page.element('publishTop').click();
   let repeatedPrevented = false;
   await page.element('postForm').handlers.submit({ preventDefault() { repeatedPrevented = true; } });
   assert.equal(repeatedPrevented, true, 'submit duplicado continua prevenindo navegação nativa');
@@ -500,4 +524,45 @@ test('edição de post com links não representáveis é bloqueada sem perda de 
   assert.match(page.element('toast').textContent, /Edição bloqueada.*mais de 5 links/);
   assert.equal(page.updateQueries.length, 0);
   assert.equal(page.insertedPosts[0].external_links.length, 6);
+});
+
+
+test('publicar conclui sem aguardar consulta de visibilidade suspensa', async () => {
+  const page = createPage({ deferHeroCheck: true });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.ok(page.heroQueryCalls >= 1, 'a hidratação iniciou a consulta inicial');
+  let timer;
+  try {
+    await Promise.race([
+      page.publish(),
+      new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('publicação aguardou a consulta do hero')), 150) })
+    ]);
+    assert.equal(page.insertedPosts.length, 1, 'a gravação terminou com sucesso');
+    assert.equal(page.element('toast').textContent, 'Tablatura publicada com sucesso!');
+    assert.ok(page.heroQueryCalls >= 2, 'a visibilidade foi reconsultada após publicar');
+  } finally {
+    clearTimeout(timer);
+    page.releaseHeroCheck();
+  }
+});
+
+test('excluir conclui sem aguardar consulta de visibilidade suspensa', async () => {
+  const page = createPage({
+    deferHeroCheck: true,
+    seedPosts: [{ id: 'owned-post', user_id: SESSION.user.id, title: 'Minha', artist: 'A', description: '', tab: 'e|--0--' }]
+  });
+  await new Promise(resolve => setImmediate(resolve));
+  let timer;
+  try {
+    await Promise.race([
+      page.deletePost('owned-post'),
+      new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('exclusão aguardou a consulta do hero')), 150) })
+    ]);
+    assert.equal(page.insertedPosts.length, 0, 'a exclusão foi concluída');
+    assert.equal(page.element('toast').textContent, 'Publicação excluída.');
+    assert.ok(page.heroQueryCalls >= 2, 'a visibilidade foi reconsultada após excluir');
+  } finally {
+    clearTimeout(timer);
+    page.releaseHeroCheck();
+  }
 });
