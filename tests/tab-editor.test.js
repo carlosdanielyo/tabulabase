@@ -35,7 +35,7 @@ test('accordes alinhados refletem as casas simultâneas 2 e 3 sem deslocar corda
   editor.setNote(state, 1, 3); // B
   editor.setNote(state, 4, 2); // A
   editor.setNote(state, 5, 3); // E
-  assert.equal(editor.render(state), 'Momento 1\n   0  1  2  3\ne|-- -- --  3|\nB|-- -- --  3|\nG|-- -- -- --|\nD|-- -- -- --|\nA|-- --  2 --|\nE|-- -- --  3|');
+  assert.equal(editor.render(state), 'Momento 1 — G\n   0  1  2  3\ne|-- -- --  3|\nB|-- -- --  3|\nG|-- -- -- --|\nD|-- -- -- --|\nA|-- --  2 --|\nE|-- -- --  3|');
 });
 
 test('cordas soltas ficam na casa 0 e casas 10+ mantêm coordenadas e simultaneidade', () => {
@@ -85,7 +85,7 @@ test('rejects out-of-range fret data and caps chord labels', () => {
   editor.setNote(state, 8, 2);
   editor.setNote(state, 0, 14);
   editor.setChord(state, '123456789012345');
-  assert.deepEqual(state.columns[0], { ac: '123456789012' });
+  assert.deepEqual(state.columns[0], { ac: '123456789012', acSource: 'manual' });
 });
 
 test('keeps each chord and fret when moving backward and forward', () => {
@@ -166,4 +166,182 @@ test('trocar tipo preserva notas e acorde; limpar mantém tipo de dedilhado', ()
   assert.match(editor.render(state), /G\|-- -- -- -- -- -- --  7\|/);
   editor.setMode(state, 'picking'); editor.clear(state);
   assert.deepEqual(state.columns[0], {mode: 'picking'});
+});
+
+
+test('recognizes major/minor triads from the six-string standard-tuned fretboard, including flats and inversions', () => {
+  const major = editor.createState();
+  for (const [string, fret] of [[0, 0], [1, 1], [2, 0], [3, 2], [4, 3]]) editor.setNote(major, string, fret);
+  assert.equal(major.columns[0].ac, 'C');
+  assert.equal(major.columns[0].acSource, 'auto');
+
+  const minor = editor.createState();
+  for (const [string, fret] of [[0, 0], [1, 1], [2, 2], [3, 2], [4, 0]]) editor.setNote(minor, string, fret);
+  assert.equal(minor.columns[0].ac, 'Am');
+
+  const flat = editor.createState();
+  for (const [string, fret] of [[0, 1], [1, 3], [2, 3], [3, 3], [4, 1]]) editor.setNote(flat, string, fret);
+  assert.equal(flat.columns[0].ac, 'Bb');
+
+  const inversion = editor.createState();
+  for (const [string, fret] of [[0, 0], [1, 1], [2, 0], [3, 2]]) editor.setNote(inversion, string, fret);
+  assert.equal(inversion.columns[0].ac, 'C/E');
+});
+
+test('recognizes common seventh qualities without confusing their roots', () => {
+  const dominant = editor.createState();
+  for (const [string, fret] of [[0, 1], [1, 0], [2, 0], [3, 0], [4, 2], [5, 3]]) editor.setNote(dominant, string, fret);
+  assert.equal(dominant.columns[0].ac, 'G7');
+
+  const minorSeventh = editor.createState();
+  for (const [string, fret] of [[0, 0], [1, 1], [2, 0], [3, 2], [4, 0]]) editor.setNote(minorSeventh, string, fret);
+  // The open A-minor seventh shape is A-C-E-G.
+  assert.equal(minorSeventh.columns[0].ac, 'Am7');
+
+  const majorSeventh = editor.createState();
+  for (const [string, fret] of [[0, 0], [1, 0], [2, 0], [3, 2], [4, 3]]) editor.setNote(majorSeventh, string, fret);
+  assert.equal(majorSeventh.columns[0].ac, 'Cmaj7');
+
+  assert.equal(editor.recognizeChord({ 0: 0, 1: 3, 2: 0 }), null, 'a shape outside the supported triad/seventh families is left unnamed');
+});
+
+test('manual labels, including intentionally blank labels, survive note edits; inferred labels track edits and reloads', () => {
+  const manual = editor.createState();
+  editor.setChord(manual, 'F#');
+  for (const [string, fret] of [[0, 0], [1, 1], [2, 0], [3, 2], [4, 3]]) editor.setNote(manual, string, fret);
+  assert.equal(manual.columns[0].ac, 'F#');
+  assert.equal(manual.columns[0].acSource, 'manual');
+
+  const blankManual = editor.createState();
+  editor.setChord(blankManual, '');
+  for (const [string, fret] of [[0, 0], [1, 1], [2, 0], [3, 2], [4, 3]]) editor.setNote(blankManual, string, fret);
+  assert.equal(blankManual.columns[0].ac, '');
+
+  const automatic = editor.createState();
+  for (const [string, fret] of [[0, 0], [1, 1], [2, 0], [3, 2], [4, 3]]) editor.setNote(automatic, string, fret);
+  assert.equal(automatic.columns[0].ac, 'C');
+  const codec = require('../tab-post.js');
+  const restored = codec.decode(codec.encode(automatic, editor.render(automatic)));
+  assert.equal(restored.columns[0].acSource, 'auto');
+  editor.setNote({ columns: restored.columns, current: 0 }, 1, 3);
+  assert.equal(restored.columns[0].ac, undefined, 'an inferred label is cleared when edited notes no longer match a supported chord');
+});
+
+test('does not guess power chords, ambiguous diminished roots, or sequential picking notes', () => {
+  const power = editor.createState();
+  editor.setNote(power, 5, 5);
+  editor.setNote(power, 4, 7);
+  assert.equal(power.columns[0].ac, undefined);
+
+  // C-Eb-Gb-A is symmetric and yields four equally plausible diminished-seventh roots.
+  assert.equal(editor.recognizeChord({ 5: 8, 4: 6, 3: 4, 2: 2 }), null);
+
+  const picking = editor.createState();
+  editor.setMode(picking, 'picking');
+  for (const [string, fret] of [[0, 0], [1, 1], [2, 0], [3, 2], [4, 3]]) editor.setNote(picking, string, fret);
+  assert.equal(picking.columns[0].ac, undefined);
+  editor.setMode(picking, 'chord');
+  assert.equal(picking.columns[0].ac, 'C', 'switching back to chord mode recomputes the simultaneous notes');
+});
+
+test('removeMoment preserves remaining order and data when deleting the selected moment', () => {
+  const state = editor.createState();
+  editor.setChord(state, 'Am'); editor.setNote(state, 0, 2);
+  editor.move(state, 1); editor.setMode(state, 'picking'); editor.setChord(state, 'DELETE'); editor.setNote(state, 1, 5);
+  editor.move(state, 1); editor.setMode(state, 'chord'); editor.setChord(state, 'G'); editor.setNote(state, 5, 3);
+  editor.move(state, 1); editor.setChord(state, 'C'); editor.setNote(state, 2, 7);
+  state.current = 1;
+
+  const result = editor.removeMoment(state);
+  assert.equal(result.clearedLast, false);
+  assert.equal(state.columns.length, 3);
+  assert.deepEqual(state.columns.map(column => column.ac), ['Am', 'G', 'C']);
+  assert.equal(state.columns[0][0], 2);
+  assert.equal(state.columns[1][5], 3);
+  assert.equal(state.columns[2][2], 7);
+  assert.equal(state.columns[1].mode, 'chord', 'the following moment keeps its mode');
+  assert.equal(state.current, 1, "the playhead stays at the removed moment position");
+  assert.equal(state.columns[state.current].ac, 'G', 'the next moment at that position is selected');
+});
+
+test('removeMoment from the active slot selects the next moment, or prior last', () => {
+  const state = editor.createState();
+  editor.setChord(state, 'Am');
+  editor.move(state, 1); editor.setChord(state, 'DELETE');
+  editor.move(state, 1); editor.setChord(state, 'G');
+  state.current = 1;
+  editor.removeMoment(state);
+  assert.deepEqual(state.columns.map(column => column.ac), ['Am', 'G']);
+  assert.equal(state.current, 1);
+  assert.equal(state.columns[state.current].ac, 'G');
+
+  editor.removeMoment(state);
+  assert.equal(state.columns.length, 1);
+  assert.equal(state.current, 0);
+  assert.equal(state.columns[0].ac, 'Am');
+});
+
+test('removing the only moment clears notes but retains its mode and an editable slot', () => {
+  const state = editor.createState();
+  editor.setMode(state, 'picking');
+  editor.setChord(state, 'Am7');
+  editor.setNote(state, 0, 3);
+  const result = editor.removeMoment(state);
+  assert.deepEqual(result, { removed: true, clearedLast: true, current: 0, remaining: 1 });
+  assert.deepEqual(state, { columns: [{ mode: 'picking' }], current: 0 });
+});
+
+test('removeMoment rejects an empty or malformed editor state without throwing', () => {
+  assert.equal(editor.removeMoment(null), null);
+  assert.equal(editor.removeMoment({ columns: [], current: 0 }), null);
+});
+
+
+test('legacy chord labels without provenance are kept manual when notes change', () => {
+  const state = { columns: [{ mode: 'chord', ac: 'C', 0: 0, 1: 1, 2: 0, 3: 2, 4: 3 }], current: 0 };
+  editor.recognizeMissingChords(state);
+  assert.equal(state.columns[0].ac, 'C');
+  assert.equal(state.columns[0].acSource, 'manual');
+  editor.setNote(state, 4, 3);
+  assert.equal(state.columns[0].ac, 'C', 'legacy title does not disappear when its notes change');
+
+  const unhydrated = { columns: [{ mode: 'chord', ac: 'C', 0: 0, 1: 1, 2: 0, 3: 2, 4: 3 }], current: 0 };
+  editor.setNote(unhydrated, 4, 3);
+  assert.equal(unhydrated.columns[0].ac, 'C', 'note editing is safe even before migration is applied');
+});
+
+test('recognizeMissingChords migrates empty labels on every chord moment without changing notes or picking data', () => {
+  const state = { columns: [
+    { mode: 'chord', ac: '', 0: 0, 1: 1, 2: 0, 3: 2, 4: 3 },
+    { mode: 'picking', ac: 'fingerstyle', 0: 5, 2: 7 },
+    { mode: 'chord', ac: '', 5: 3, 4: 2, 3: 0, 2: 0, 1: 0 }
+  ], current: 1 };
+  const before = JSON.parse(JSON.stringify(state.columns));
+  editor.recognizeMissingChords(state);
+  assert.equal(state.columns[0].ac, 'C');
+  assert.equal(state.columns[0].acSource, 'auto');
+  assert.deepEqual(Object.fromEntries(Object.entries(state.columns[0]).filter(([key]) => /^\\d$/.test(key))), Object.fromEntries(Object.entries(before[0]).filter(([key]) => /^\\d$/.test(key))));
+  assert.equal(state.columns[1].mode, before[1].mode, 'fingerstyle mode stays unchanged');
+  assert.equal(state.columns[1].ac, before[1].ac, 'fingerstyle label stays unchanged');
+  assert.equal(state.columns[1].acSource, 'manual', 'legacy fingerstyle label is only tagged, not replaced');
+  assert.equal(state.columns[1][0], before[1][0]);
+  assert.equal(state.columns[1][2], before[1][2]);
+  assert.equal(state.columns[2].ac, 'G');
+  assert.equal(state.columns[2].acSource, 'auto');
+  assert.equal(state.current, 1);
+});
+
+test('explicit manual labels and already automatic labels keep their provenance', () => {
+  const state = { columns: [
+    { mode: 'chord', ac: 'My chord', acSource: 'manual', 0: 0, 1: 1, 2: 0, 3: 2, 4: 3 },
+    { mode: 'chord', ac: 'C', acSource: 'auto', 0: 0, 1: 1, 2: 0, 3: 2, 4: 3 }
+  ], current: 0 };
+  editor.recognizeMissingChords(state);
+  editor.setNote(state, 4, 3);
+  assert.equal(state.columns[0].ac, 'My chord');
+  assert.equal(state.columns[0].acSource, 'manual');
+  state.current = 1;
+  editor.setNote(state, 4, 3);
+  assert.equal(state.columns[1].ac, 'C/E');
+  assert.equal(state.columns[1].acSource, 'auto');
 });
