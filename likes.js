@@ -23,7 +23,9 @@
       if (!Number.isSafeInteger(count) || count < 0) return null;
       return { count, liked: row.liked_by_viewer, ready: true };
     };
-    const render = () => onChange();
+    // Tell the view which summaries changed so consumers can update only those controls.
+    // Undefined means a session-wide reset; an empty list means no visible item changed.
+    const render = postIds => onChange(postIds);
     const setNotReady = postId => {
       const old = items.get(postId) || blank();
       items.set(postId, { ...old, ready: false });
@@ -74,7 +76,7 @@
         versions.set(id, { token, revision: revisionFor(id) });
         setNotReady(id);
       }
-      render();
+      render(ids);
       try {
         const { data, error } = await client.rpc('get_post_like_summaries', { post_ids: ids });
         if (error) throw error;
@@ -87,7 +89,7 @@
           if (parsed) items.set(id, parsed);
           else setNotReady(id);
         }
-        render();
+        render(ids);
         const stillCurrent = requestGeneration === generation && currentViewer === viewerId && ids.every(id => {
           const version = versions.get(id);
           return readTokens.get(id) === version.token && revisionFor(id) === version.revision;
@@ -99,7 +101,7 @@
             const version = versions.get(id);
             if (readTokens.get(id) === version.token && revisionFor(id) === version.revision) setNotReady(id);
           }
-          render();
+          render(ids);
           onError(error, 'load');
         }
         return false;
@@ -137,7 +139,7 @@
       setNotReady(postId);
       const operationToken = Symbol('like mutation');
       pending.set(lockKey, operationToken);
-      render();
+      render([postId]);
 
       let mutationError = null;
       let harmlessConflict = false;
@@ -169,7 +171,7 @@
       }
       if (mutationError && !harmlessConflict) onError(mutationError, 'toggle');
       if (pending.get(lockKey) === operationToken) pending.delete(lockKey);
-      render();
+      render([postId]);
       if (requestGeneration !== generation || currentViewer !== viewerId) return false;
       return reconciled && (!mutationError || harmlessConflict);
     }

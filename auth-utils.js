@@ -32,31 +32,62 @@
     return "Não foi possível autenticar agora. Tente novamente em instantes.";
   }
 
-  // Supabase Auth invokes its subscribers while holding an internal auth lock.
-  // Keep this listener synchronous; all work that can call Supabase is deferred.
+  // Supabase Auth invokes subscribers while holding an internal auth lock.
+  // This callback stays synchronous; anything that may query Supabase is deferred.
   function createAuthStateListener({ setUser, clearProfile, updateUI, isCurrentUser, loadProfile, loadPosts, defer, onError }) {
-    return (_event, session) => {
+    let currentUserId = null;
+    let generation = 0;
+    let initialSessionSeen = false;
+    let hydrationScheduled = false;
+
+    function scheduleHydration(user, userId, requestGeneration) {
+      defer(async () => {
+        if (generation !== requestGeneration || !isCurrentUser(userId)) return;
+        try {
+          if (user) {
+            await loadProfile(user);
+            if (generation !== requestGeneration || !isCurrentUser(userId)) return;
+            updateUI();
+          }
+          await loadPosts();
+        } catch (error) {
+          // A stale account's failure must not affect the current account.
+          if (generation === requestGeneration && isCurrentUser(userId)) onError(error);
+        }
+      });
+    }
+
+    return (event, session) => {
       const user = session?.user || null;
       const userId = user?.id || null;
+      const identityChanged = userId !== currentUserId;
+      const firstInitialSession = event === 'INITIAL_SESSION' && !initialSessionSeen;
+      if (event === 'INITIAL_SESSION') initialSessionSeen = true;
+
+      // Refresh rotates tokens, not the app's user/profile/feed. Supabase keeps
+      // the session itself; doing nothing here avoids needless DOM and DB work.
+      if (!identityChanged && (event === 'TOKEN_REFRESHED' || event === 'SIGNED_IN')) return;
+
+      // Initial session must populate a public feed even when there is no user.
+      // A sign-in that arrived first already scheduled the needed hydration.
+      const shouldHydrate = identityChanged || (firstInitialSession && !hydrationScheduled);
+      if (!shouldHydrate && !(event === 'USER_UPDATED' && userId)) return;
+
+      if (identityChanged || shouldHydrate) {
+        currentUserId = userId;
+        generation += 1;
+        hydrationScheduled = true;
+      } else {
+        // USER_UPDATED for the same identity refreshes profile/feed while keeping
+        // all Supabase work outside the synchronous auth callback.
+        generation += 1;
+      }
+
+      const requestGeneration = generation;
       setUser(user);
       clearProfile();
       updateUI();
-      if (!user) {
-        defer(() => { if (isCurrentUser(null)) Promise.resolve(loadPosts()).catch(onError); });
-        return;
-      }
-
-      defer(async () => {
-        if (!isCurrentUser(userId)) return;
-        try {
-          await loadProfile(user);
-          if (!isCurrentUser(userId)) return;
-          updateUI();
-          await loadPosts();
-        } catch (error) {
-          onError(error);
-        }
-      });
+      scheduleHydration(user, userId, requestGeneration);
     };
   }
 
