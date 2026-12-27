@@ -3,7 +3,7 @@ name: Android prototype CI
 on:
   push:
     branches:
-      - 'android-prototype/**'
+      - \u0027android-prototype/**\u0027
 
 permissions:
   contents: read
@@ -21,34 +21,37 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: \u002717\u0027
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
+        with:
+          packages: \u0027platform-tools\u0027
+          accept-android-sdk-licenses: true
 
       - name: Set up Gradle 8.13
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.13'
+          gradle-version: \u00278.13\u0027
 
       - name: Build debug APK and release bundle
         run: gradle --no-daemon -p android-prototype :app:lintDebug :app:assembleDebug :app:bundleRelease
 
       - name: Confirm release bundle is unsigned
         run: |
-          python3 - <<'PY'
+          python3 - <<\u0027PY\u0027
           import glob
           import sys
           import zipfile
-          files = glob.glob('android-prototype/app/build/outputs/bundle/release/*.aab')
+          files = glob.glob(\u0027android-prototype/app/build/outputs/bundle/release/*.aab\u0027)
           if len(files) != 1:
-              raise SystemExit(f'Expected exactly one AAB, found {len(files)}')
+              raise SystemExit(f\u0027Expected exactly one AAB, found {len(files)}\u0027)
           with zipfile.ZipFile(files[0]) as bundle:
               signatures = [name for name in bundle.namelist()
-                            if name.upper().startswith('META-INF/') and name.upper().endswith(('.RSA', '.DSA', '.EC', '.SF'))]
+                            if name.upper().startswith(\u0027META-INF/\u0027) and name.upper().endswith((\u0027.RSA\u0027, \u0027.DSA\u0027, \u0027.EC\u0027, \u0027.SF\u0027))]
           if signatures:
-              raise SystemExit(f'AAB unexpectedly contains signing files: {signatures}')
-          print('AAB is unsigned (no META-INF signing entries).')
+              raise SystemExit(f\u0027AAB unexpectedly contains signing files: {signatures}\u0027)
+          print(\u0027AAB is unsigned (no META-INF signing entries).\u0027)
           PY
 
       - name: Upload test artifacts
