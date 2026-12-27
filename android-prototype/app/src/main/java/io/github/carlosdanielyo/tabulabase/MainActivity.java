@@ -17,6 +17,8 @@ import android.webkit.WebView;
 import android.widget.FrameLayout;
 import android.widget.Toast;
 
+import androidx.activity.ComponentActivity;
+import androidx.activity.OnBackPressedCallback;
 import androidx.browser.customtabs.CustomTabsIntent;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
@@ -27,7 +29,7 @@ import androidx.core.view.WindowInsetsControllerCompat;
 import java.net.IDN;
 
 /** Minimal, security-focused WebView shell for testing the existing public site. */
-public final class MainActivity extends Activity implements AvatarFileChooser.PickerHost {
+public final class MainActivity extends ComponentActivity implements AvatarFileChooser.PickerHost {
     static final String START_URL = "https://carlosdanielyo.github.io/tabulabase/";
     private static final int PICK_IMAGE_REQUEST = 3417;
 
@@ -39,6 +41,13 @@ public final class MainActivity extends Activity implements AvatarFileChooser.Pi
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                if (webView != null && webView.canGoBack()) webView.goBack();
+                else finish();
+            }
+        });
         configureSystemBars();
         root = new FrameLayout(this);
         root.setBackgroundColor(Color.WHITE);
@@ -193,12 +202,6 @@ public final class MainActivity extends Activity implements AvatarFileChooser.Pi
     protected void onResume() {
         super.onResume();
         if (webView != null) webView.onResume();
-    }
-
-    @Override
-    public void onBackPressed() {
-        if (webView != null && webView.canGoBack()) webView.goBack();
-        else super.onBackPressed();
     }
 
     @SuppressWarnings("deprecation")
