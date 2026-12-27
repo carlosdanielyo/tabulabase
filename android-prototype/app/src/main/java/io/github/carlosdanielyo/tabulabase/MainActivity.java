@@ -74,8 +74,8 @@ public final class MainActivity extends ComponentActivity implements AvatarFileC
 
         WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(getWindow(), root);
         if (controller != null) {
-            controller.setAppearanceLightStatusBars(false);
-            controller.setAppearanceLightNavigationBars(false);
+            controller.setAppearanceLightStatusBars(true);
+            controller.setAppearanceLightNavigationBars(true);
         }
         configureWebView();
 
@@ -97,7 +97,13 @@ public final class MainActivity extends ComponentActivity implements AvatarFileC
     private void configureSystemBars() {
         Window window = getWindow();
         window.setStatusBarColor(Color.TRANSPARENT);
-        window.setNavigationBarColor(Color.TRANSPARENT);
+        // Android 7.x cannot draw dark navigation-bar icons; use the existing dark
+        // theme color there so the system's light icons remain legible.
+        if (android.os.Build.VERSION.SDK_INT < 26) {
+            window.setNavigationBarColor(Color.rgb(16, 33, 43)); // #10212B
+        } else {
+            window.setNavigationBarColor(Color.TRANSPARENT);
+        }
         if (android.os.Build.VERSION.SDK_INT >= 29) {
             window.setStatusBarContrastEnforced(false);
             window.setNavigationBarContrastEnforced(false);
