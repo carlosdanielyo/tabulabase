@@ -1,0 +1,62 @@
+name: Android prototype CI
+
+on:
+  push:
+    branches:
+      - 'android-prototype/**'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build test APK and unsigned AAB
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Gradle 8.13
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+
+      - name: Build debug APK and release bundle
+        run: gradle --no-daemon -p android-prototype :app:lintDebug :app:assembleDebug :app:bundleRelease
+
+      - name: Confirm release bundle is unsigned
+        run: |
+          python3 - <<'PY'
+          import glob
+          import sys
+          import zipfile
+          files = glob.glob('android-prototype/app/build/outputs/bundle/release/*.aab')
+          if len(files) != 1:
+              raise SystemExit(f'Expected exactly one AAB, found {len(files)}')
+          with zipfile.ZipFile(files[0]) as bundle:
+              signatures = [name for name in bundle.namelist()
+                            if name.upper().startswith('META-INF/') and name.upper().endswith(('.RSA', '.DSA', '.EC', '.SF'))]
+          if signatures:
+              raise SystemExit(f'AAB unexpectedly contains signing files: {signatures}')
+          print('AAB is unsigned (no META-INF signing entries).')
+          PY
+
+      - name: Upload test artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: tabulabase-android-test-${{ github.sha }}
+          path: |
+            android-prototype/app/build/outputs/apk/debug/*.apk
+            android-prototype/app/build/outputs/bundle/release/*.aab
+          if-no-files-found: error
+          retention-days: 14
